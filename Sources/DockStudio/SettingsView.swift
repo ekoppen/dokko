@@ -463,7 +463,7 @@ struct SettingsView: View {
                     wallpaperMessage = ""
                 } else {
                     wallpaperPalette = nil
-                    wallpaperMessage = "Couldn't read the wallpaper (dynamic wallpapers are not supported)."
+                    wallpaperMessage = "Couldn't read the wallpaper (moving Aerial wallpapers are not supported)."
                 }
             }
             if let wp = wallpaperPalette {
@@ -475,10 +475,18 @@ struct SettingsView: View {
             if !wallpaperMessage.isEmpty { note(wallpaperMessage) }
             Toggle("Follow wallpaper automatically", isOn: $store.followWallpaper)
             if store.followWallpaper {
-                Picker("Style when following", selection: $store.followStyle) {
-                    ForEach(DockStyle.allCases) { Text($0.label).tag($0) }
+                Picker("Apply to", selection: $store.followApplyToCurrent) {
+                    Text("The selected theme").tag(true)
+                    Text("A separate \"Wallpaper (auto)\" theme").tag(false)
                 }
-                note("On every wallpaper change, the \"Wallpaper (auto)\" theme is recreated and selected. Your edits to it are overwritten; duplicate the theme to keep them.")
+                if store.followApplyToCurrent {
+                    note("On every wallpaper change, its colors are applied to the selected theme; the style stays. Dynamic wallpapers follow dark mode or the time of day. Moving (Aerial) wallpapers can't be read.")
+                } else {
+                    Picker("Style when following", selection: $store.followStyle) {
+                        ForEach(DockStyle.allCases) { Text($0.label).tag($0) }
+                    }
+                    note("On every wallpaper change, the \"Wallpaper (auto)\" theme is recreated and selected. Your edits to it are overwritten; duplicate the theme to keep them.")
+                }
             }
         } header: {
             sectionHeader("New theme from your wallpaper", "photo")

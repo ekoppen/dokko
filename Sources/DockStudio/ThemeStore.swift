@@ -11,6 +11,7 @@ final class ThemeStore: ObservableObject {
     private let modeKey = "dockstudio.windowMode"
     private let followKey = "dockstudio.followWallpaper"
     private let followStyleKey = "dockstudio.followStyle"
+    private let followApplyKey = "dockstudio.followApplyToCurrent"
     private let hooksKey = "dockstudio.hooksEnabled"
 
     @Published var themes: [DockTheme] { didSet { save() } }
@@ -28,6 +29,8 @@ final class ThemeStore: ObservableObject {
     @Published var status: String = ""
     @Published var followWallpaper: Bool { didSet { save() } }
     @Published var followStyle: DockStyle { didSet { save() } }
+    /// Following the wallpaper recolors the selected theme instead of a separate "Wallpaper (auto)" theme.
+    @Published var followApplyToCurrent: Bool { didSet { save() } }
     @Published var hooksEnabled: Bool { didSet { save() } }
 
     init() {
@@ -49,6 +52,7 @@ final class ThemeStore: ObservableObject {
         windowMode = WindowMode(rawValue: d.string(forKey: modeKey) ?? "") ?? .reserve
         followWallpaper = d.bool(forKey: followKey)
         followStyle = DockStyle(rawValue: d.string(forKey: followStyleKey) ?? "") ?? .glass
+        followApplyToCurrent = d.bool(forKey: followApplyKey)
         hooksEnabled = d.bool(forKey: hooksKey)
     }
 
@@ -60,6 +64,7 @@ final class ThemeStore: ObservableObject {
         d.set(windowMode.rawValue, forKey: modeKey)
         d.set(followWallpaper, forKey: followKey)
         d.set(followStyle.rawValue, forKey: followStyleKey)
+        d.set(followApplyToCurrent, forKey: followApplyKey)
         d.set(hooksEnabled, forKey: hooksKey)
     }
 

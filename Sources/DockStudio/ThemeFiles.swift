@@ -110,6 +110,14 @@ extension ThemeStore {
 
     /// Creates or refreshes the "Wallpaper (auto)" theme and selects it.
     func applyWallpaperTheme(_ p: Palette, wallpaper: URL?) {
+        if followApplyToCurrent, let i = selectedIndex {
+            // ponytail: colors are remapped via the previous palette; if a wallpaper palette has
+            // duplicate colors, they stay merged afterwards. Keep a base copy of the theme if that bites.
+            themes[i].applyPalette(p)
+            HookRunner.run(theme: themes[i], wallpaper: wallpaper)
+            status = "Wallpaper colors applied to \(themes[i].name)"
+            return
+        }
         let name = "Wallpaper (auto)"
         var t = DockTheme.derived(name: name, palette: p, style: followStyle)
         if let i = themes.firstIndex(where: { $0.name == name }) {

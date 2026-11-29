@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 
 /// Extracts a color palette from an image (k-means on a small thumbnail).
 enum WallpaperPalette {
@@ -7,9 +8,9 @@ enum WallpaperPalette {
         return NSWorkspace.shared.desktopImageURL(for: screen)
     }
 
-    static func extract(from url: URL) -> Palette? {
-        guard let img = NSImage(contentsOf: url),
-              let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+    /// For dynamic wallpapers (.heic), the frame that fits the appearance or time of day is used.
+    static func extract(from url: URL, dark: Bool = DynamicWallpaper.isDark, date: Date = Date()) -> Palette? {
+        guard let cg = DynamicWallpaper.image(at: url, dark: dark, date: date) else { return nil }
 
         let w = 48, h = 48
         var buf = [UInt8](repeating: 0, count: w * h * 4)
@@ -135,17 +136,101 @@ final class WallpaperWatcher {
 
         let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
         let mtime = (attrs?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
-        let key = "\(url.path)|\(mtime)|\(store.followStyle.rawValue)"
+        // The frame of a dynamic wallpaper changes with dark mode or the time of day.
+        let dark = DynamicWallpaper.isDark
+        let now = Date()
+        let frame = DynamicWallpaper.frameIndex(at: url, dark: dark, date: now)
+        let key = "\(url.path)|\(mtime)|\(frame)|\(store.followStyle.rawValue)|\(store.followApplyToCurrent)"
         guard key != lastKey else { return }
         lastKey = key
         busy = true
 
         DispatchQueue.global(qos: .utility).async { [weak self] in
-            let palette = WallpaperPalette.extract(from: url)
+            let palette = WallpaperPalette.extract(from: url, dark: dark, date: now)
             DispatchQueue.main.async {
                 self?.busy = false
                 if let palette { store.applyWallpaperTheme(palette, wallpaper: url) }
             }
         }
+    }
+}
+
+// MARK: Dynamic wallpapers
+
+/// Dynamic .heic wallpapers hold several images plus metadata saying which one to show:
+/// "apr" (light/dark), "h24" (time of day) or "solar" (sun position).
+enum DynamicWallpaper {
+    static var isDark: Bool {
+        NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    }
+
+    static func image(at url: URL, dark: Bool, date: Date) -> CGImage? {
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(src, frameIndex(at: url, dark: dark, date: date), nil)
+    }
+
+    /// Index of the image to use; 0 for ordinary images.
+    static func frameIndex(at url: URL, dark: Bool, date: Date) -> Int {
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return 0 }
+        let count = CGImageSourceGetCount(src)
+        guard count > 1, let meta = CGImageSourceCopyMetadataAtIndex(src, 0, nil),
+              let tags = CGImageMetadataCopyTags(meta) as? [CGImageMetadataTag] else { return 0 }
+        for tag in tags {
+            guard let name = CGImageMetadataTagCopyName(tag) as String?,
+                  let b64 = CGImageMetadataTagCopyValue(tag) as? String,
+                  let data = Data(base64Encoded: b64),
+                  let plist = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any]
+            else { continue }
+            let ap = plist["ap"] as? [String: Any] ?? [:]
+            let index: Int?
+            switch name {
+            case "apr": index = appearance(plist, dark)
+            case "h24": index = timeOfDay(plist, date) ?? appearance(ap, dark)
+            case "solar": index = solar(plist, date) ?? appearance(ap, dark)
+            default: index = nil
+            }
+            if let index, index >= 0, index < count { return index }
+        }
+        return 0
+    }
+
+    private static func num(_ v: Any?) -> Double? { (v as? NSNumber)?.doubleValue }
+
+    private static func appearance(_ p: [String: Any], _ dark: Bool) -> Int? {
+        num(p[dark ? "d" : "l"]).map { Int($0) }
+    }
+
+    private static func dayFraction(_ date: Date) -> Double {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return (Double(c.hour ?? 12) * 60 + Double(c.minute ?? 0)) / 1440
+    }
+
+    /// "ti": [{i: image, t: fraction of the day}]; the last entry at or before now wins.
+    private static func timeOfDay(_ p: [String: Any], _ date: Date) -> Int? {
+        let items = (p["ti"] as? [[String: Any]] ?? [])
+            .compactMap { d -> (i: Int, t: Double)? in
+                guard let i = num(d["i"]), let t = num(d["t"]) else { return nil }
+                return (Int(i), t)
+            }
+            .sorted { $0.t < $1.t }
+        guard let last = items.last else { return nil }
+        let now = dayFraction(date)
+        return (items.last { $0.t <= now } ?? last).i
+    }
+
+    /// "si": [{i: image, a: sun altitude, z: azimuth}].
+    /// ponytail: estimates the sun from the clock (peak at noon, ±60°) instead of real solar
+    /// position for your location; use latitude/longitude if this is visibly off.
+    private static func solar(_ p: [String: Any], _ date: Date) -> Int? {
+        let hour = dayFraction(date) * 24
+        let altitude = 60 * sin(Double.pi * (hour - 6) / 12)
+        let morning = hour < 12
+        let items = (p["si"] as? [[String: Any]] ?? []).compactMap { d -> (i: Int, score: Double)? in
+            guard let i = num(d["i"]), let a = num(d["a"]) else { return nil }
+            let z = num(d["z"]) ?? 180
+            let sideMismatch = (z < 180) != morning
+            return (Int(i), abs(a - altitude) + (sideMismatch ? 30 : 0))
+        }
+        return items.min { $0.score < $1.score }?.i
     }
 }
