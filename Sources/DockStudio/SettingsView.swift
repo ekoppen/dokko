@@ -304,7 +304,8 @@ struct SettingsView: View {
             slider("Icon inset", store.binding(\.iconInset), 0...20)
             slider("Shadow under icons", store.binding(\.iconShadow), 0...20)
             slider("Tint with theme color", store.binding(\.iconTint), 0...1, decimals: 2)
-            note("Recolors every app icon in the accent color of the theme. Right-click an app in the dock > Change icon for a custom image or symbol.")
+            Toggle("Also color tiles", isOn: store.binding(\.tintTiles))
+            note("Uses the accent color of the theme (Themes tab > Colors of this theme). Right-click an app in the dock > Change icon for a custom image or symbol.")
         } header: {
             sectionHeader("Icon shape", "app")
         }
@@ -417,6 +418,17 @@ struct SettingsView: View {
     @ViewBuilder
     private var themesTab: some View {
         Section {
+            ColorPicker("Background", selection: paletteColor(\.background), supportsOpacity: false)
+            ColorPicker("Surface", selection: paletteColor(\.surface), supportsOpacity: false)
+            ColorPicker("Text", selection: paletteColor(\.foreground), supportsOpacity: false)
+            ColorPicker("Accent", selection: paletteColor(\.accent), supportsOpacity: false)
+            ColorPicker("Secondary accent", selection: paletteColor(\.secondary), supportsOpacity: false)
+            note("The palette of the active theme. Dock colors that match a palette color change with it. The accent is also used for tinted icons, tiles, Home Assistant lights and hooks.")
+        } header: {
+            sectionHeader("Colors of this theme", "paintpalette")
+        }
+
+        Section {
             Picker("Palette", selection: $paletteIndex) {
                 ForEach(Array(Palettes.all.enumerated()), id: \.offset) { i, p in
                     Text(p.name).tag(i)
@@ -431,7 +443,7 @@ struct SettingsView: View {
             }
             note("Adds a new theme to the list. You can then adjust it further.")
         } header: {
-            sectionHeader("Palette", "swatchpalette")
+            sectionHeader("New theme from a palette", "swatchpalette")
         }
 
         Section {
@@ -460,7 +472,7 @@ struct SettingsView: View {
                 note("On every wallpaper change, the \"Wallpaper (auto)\" theme is recreated and selected. Your edits to it are overwritten; duplicate the theme to keep them.")
             }
         } header: {
-            sectionHeader("Palette from wallpaper", "photo")
+            sectionHeader("New theme from your wallpaper", "photo")
         }
 
         Section {
@@ -769,6 +781,13 @@ struct SettingsView: View {
                 set: { tileStore[keyPath: kp] = $0 })
     }
 
+    private func paletteColor(_ kp: WritableKeyPath<Palette, String>) -> Binding<Color> {
+        Binding(get: { RGBA(hex: store.theme.effectivePalette[keyPath: kp]).color },
+                set: { c in
+                    if let i = store.selectedIndex { store.themes[i].setPaletteColor(kp, to: RGBA(color: c)) }
+                })
+    }
+
     @ViewBuilder
     private var tilesTab: some View {
         Section {
@@ -848,8 +867,10 @@ struct SettingsView: View {
         let place = (tile.side == .left ? "Left" : "Right") + (tile.edge ? ", screen edge" : ", next to dock")
         return Button { selectedTileID = selected ? nil : tile.id } label: {
             VStack(spacing: 6) {
-                TileView(tile: tile, theme: tileStore.sideTheme(tile.side, main: store.theme), size: 44)
-                    .allowsHitTesting(false)
+                // Plain symbol in system colors: the dock theme's colors are hard to read here.
+                TileGlyph(name: tile.symbol.isEmpty || tile.kind == .clock ? "clock" : tile.symbol,
+                          size: 24, color: .primary)
+                    .frame(width: 36, height: 36)
                 Text(tile.title.isEmpty ? tile.kind.label : tile.title)
                     .font(.caption).lineLimit(1).truncationMode(.middle)
                 Text(place)
@@ -858,7 +879,7 @@ struct SettingsView: View {
             .frame(maxWidth: .infinity)
             .padding(10)
             .background(RoundedRectangle(cornerRadius: 10)
-                .fill(selected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.08)))
+                .fill(Color.secondary.opacity(selected ? 0.14 : 0.06)))
             .overlay(RoundedRectangle(cornerRadius: 10)
                 .stroke(selected ? Color.accentColor : .clear, lineWidth: 2))
             .contentShape(Rectangle())

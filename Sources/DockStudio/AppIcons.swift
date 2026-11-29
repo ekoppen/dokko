@@ -43,6 +43,25 @@ enum IconChooser {
     }
 }
 
+extension DockTheme {
+    /// Color for tinting icons and (optionally) tiles: the accent of the theme palette.
+    var tintColor: Color { effectivePalette.ac.color }
+
+    /// Changes one palette color and every theme color that used the old value (alpha is kept),
+    /// so the dock follows the palette whatever style the theme was made with.
+    mutating func setPaletteColor(_ kp: WritableKeyPath<Palette, String>, to new: RGBA) {
+        var p = effectivePalette
+        let old = p[keyPath: kp]
+        p[keyPath: kp] = new.hex
+        palette = p
+        let fields: [WritableKeyPath<DockTheme, RGBA>] =
+            [\.colorA, \.colorB, \.borderColor, \.indicatorColor, \.iconBackgroundColor, \.glowColor]
+        for f in fields where self[keyPath: f].hex == old {
+            self[keyPath: f] = new.withAlpha(self[keyPath: f].a)
+        }
+    }
+}
+
 /// The picture of a dock item: custom symbol or (custom) image, optionally tinted with the theme accent.
 struct DockIconImage: View {
     let item: DockItem
@@ -50,7 +69,7 @@ struct DockIconImage: View {
     let size: CGFloat
 
     var body: some View {
-        let accent = theme.effectivePalette.ac.color
+        let accent = theme.tintColor
         if let symbol = item.customSymbol {
             ZStack {
                 RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)

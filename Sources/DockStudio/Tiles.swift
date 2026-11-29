@@ -688,7 +688,8 @@ struct TileView: View {
         let v = TileStore.shared.value(for: tile)
         let p = theme.effectivePalette
         let fg = p.fg.color
-        let accent = (tile.color ?? p.ac).color
+        let main = ThemeStore.shared.theme
+        let accent = main.tintTiles ? main.tintColor : (tile.color ?? p.ac).color
         let shape = theme.iconShape.makeShape(size: size)
         ZStack {
             shape.fill(theme.iconBackgroundEnabled ? theme.iconBackgroundColor.color : fg.opacity(0.10))
