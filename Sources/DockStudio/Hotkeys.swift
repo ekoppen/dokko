@@ -128,6 +128,18 @@ final class InputPopup {
         panel = p
         NSApp.activate(ignoringOtherApps: true)
         p.makeKeyAndOrderFront(nil)
+        // SwiftUI's @FocusState komt te vroeg (venster nog niet key): zet de focus zelf zodra het venster key is.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak p] in
+            guard let p, let content = p.contentView, let field = Self.textField(in: content) else { return }
+            p.makeKey()
+            p.makeFirstResponder(field)
+        }
+    }
+
+    private static func textField(in view: NSView) -> NSTextField? {
+        if let f = view as? NSTextField, f.isEditable { return f }
+        for sub in view.subviews { if let f = textField(in: sub) { return f } }
+        return nil
     }
 }
 

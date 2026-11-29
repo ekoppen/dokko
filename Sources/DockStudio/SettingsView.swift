@@ -48,6 +48,7 @@ struct SettingsView: View {
     @ObservedObject var tileStore = TileStore.shared
     @State private var tilePickerID: UUID?
     @State private var iconPickerID: UUID?
+    @State private var selectedTileID: UUID?
     @State private var tileFilter = ""
     @State private var tileToken = ""
     @State private var groupHAFilter = ""
@@ -771,124 +772,218 @@ struct SettingsView: View {
             Toggle("Tegels naast de dock tonen", isOn: $tileStore.enabled)
             sideThemePicker("Opmaak links", $tileStore.leftTheme)
             sideThemePicker("Opmaak rechts", $tileStore.rightTheme)
-            slider("Afstand tot dock links", $tileStore.gapLeft, 0...400)
-            slider("Afstand tot dock rechts", $tileStore.gapRight, 0...400)
-            slider("Afstand tot schermrand links", edgeBinding(\.edgeLeft), 0...800)
-            slider("Afstand tot schermrand rechts", edgeBinding(\.edgeRight), 0...800)
-            Menu("Nieuwe tegel") {
-                Button("3D-print voortgang (Home Assistant)") { tileStore.add(.printer) }
-                Button("VPN-status") { tileStore.add(.vpn) }
-                Button("Claude-verbruik (lokale logs)") { tileStore.add(.claude) }
-                Button("Processor") { tileStore.add(.cpu) }
-                Button("Accu") { tileStore.add(.battery) }
-                Divider()
-                Button("Klok") { tileStore.add(.clock) }
-                Button("Weer") { tileStore.add(.weather) }
-                Divider()
-                Button("Knop: map openen") { tileStore.add(.folder) }
-                Button("Knop: server verbinden") { tileStore.add(.server) }
-                Button("Invoerveld: ga naar map") { tileStore.add(.goTo) }
-                Button("Invoerveld: verbind met server") { tileStore.add(.connect) }
-                Divider()
-                Button("Eigen shell-commando") { tileStore.add(.command) }
-                Button("URL met JSON") { tileStore.add(.url) }
+            DisclosureGroup("Afstanden") {
+                slider("Tot dock links", $tileStore.gapLeft, 0...400)
+                slider("Tot dock rechts", $tileStore.gapRight, 0...400)
+                slider("Tot schermrand links", edgeBinding(\.edgeLeft), 0...800)
+                slider("Tot schermrand rechts", edgeBinding(\.edgeRight), 0...800)
             }
-            note("Een kant verschijnt zodra er een tegel op staat. Met 'Tegen de schermrand' staat een tegel links of rechts op het scherm, los van de dock. Tegels zijn zo groot als je dock-iconen. Bij 'Bij klikken' kun je van elke tegel een knop maken.")
+            Menu("Nieuwe tegel") {
+                Button("3D-print voortgang (Home Assistant)") { addTile(.printer) }
+                Button("VPN-status") { addTile(.vpn) }
+                Button("Claude-verbruik (lokale logs)") { addTile(.claude) }
+                Button("Processor") { addTile(.cpu) }
+                Button("Accu") { addTile(.battery) }
+                Divider()
+                Button("Klok") { addTile(.clock) }
+                Button("Weer") { addTile(.weather) }
+                Divider()
+                Button("Knop: map openen") { addTile(.folder) }
+                Button("Knop: server verbinden") { addTile(.server) }
+                Button("Invoerveld: ga naar map") { addTile(.goTo) }
+                Button("Invoerveld: verbind met server") { addTile(.connect) }
+                Divider()
+                Button("Eigen shell-commando") { addTile(.command) }
+                Button("URL met JSON") { addTile(.url) }
+            }
+            note("Een kant verschijnt zodra er een tegel op staat. Tegels zijn zo groot als je dock-iconen. Bij 'Bij klikken' kun je van elke tegel een knop maken.")
         } header: {
             sectionHeader("Tweede dock", "rectangle.split.3x1")
         }
 
-        ForEach($tileStore.tiles) { $t in
-            Section {
-                TextField("Titel", text: $t.title)
-                Picker("Kant", selection: $t.side) {
-                    Text("Links").tag(TileSide.left)
-                    Text("Rechts").tag(TileSide.right)
+        Section {
+            tileLayout
+            note("Klik op een tegel om hem in te stellen. Kant en 'tegen de schermrand' bepalen in welke groep hij staat.")
+        } header: {
+            sectionHeader("Indeling", "square.grid.2x2")
+        }
+
+        if let tile = tileStore.tiles.first(where: { $0.id == selectedTileID }) {
+            // Binding op id i.p.v. index: veilig als de tegel net verwijderd wordt.
+            tileDetail(Binding(
+                get: { tileStore.tiles.first { $0.id == tile.id } ?? tile },
+                set: { v in
+                    if let i = tileStore.tiles.firstIndex(where: { $0.id == tile.id }) { tileStore.tiles[i] = v }
+                }
+            ))
+        }
+    }
+
+    // MARK: Tegels: indeling
+
+    private func addTile(_ p: TileStore.Preset) {
+        tileStore.add(p)
+        selectedTileID = tileStore.tiles.last?.id
+    }
+
+    private var tileLayout: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: 18) {
+                tileGroup("Rand links", .left, edge: true)
+                tileGroup("Naast dock links", .left, edge: false)
+                VStack(spacing: 6) {
+                    Text("Dock").font(.caption).foregroundStyle(.secondary)
+                    RoundedRectangle(cornerRadius: 10)
+                        .fill(Color.secondary.opacity(0.15))
+                        .frame(width: 90, height: 44)
+                        .overlay(Image(systemName: "dock.rectangle").foregroundStyle(.secondary))
+                }
+                tileGroup("Naast dock rechts", .right, edge: false)
+                tileGroup("Rand rechts", .right, edge: true)
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
+    private func tileGroup(_ title: String, _ side: TileSide, edge: Bool) -> some View {
+        let items = tileStore.tiles(on: side, edge: edge)
+        let theme = tileStore.sideTheme(side, main: store.theme)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            HStack(alignment: .top, spacing: 6) {
+                if items.isEmpty {
+                    RoundedRectangle(cornerRadius: 10)
+                        .strokeBorder(Color.secondary.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [4]))
+                        .frame(width: 44, height: 44)
+                }
+                ForEach(items) { tile in
+                    let selected = tile.id == selectedTileID
+                    Button { selectedTileID = tile.id } label: {
+                        VStack(spacing: 4) {
+                            TileView(tile: tile, theme: theme, size: 44)
+                                .allowsHitTesting(false)
+                            Text(tile.title).font(.caption2).lineLimit(1).frame(width: 56)
+                        }
+                        .padding(4)
+                        .background(RoundedRectangle(cornerRadius: 10)
+                            .fill(selected ? Color.accentColor.opacity(0.18) : .clear))
+                        .overlay(RoundedRectangle(cornerRadius: 10)
+                            .stroke(selected ? Color.accentColor : .clear, lineWidth: 2))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    // MARK: Tegels: instellingen van de geselecteerde tegel
+
+    @ViewBuilder
+    private func tileDetail(_ b: Binding<TileConfig>) -> some View {
+        let t = b.wrappedValue
+        Section {
+            TextField("Titel", text: b.title)
+            Picker("Kant", selection: b.side) {
+                Text("Links").tag(TileSide.left)
+                Text("Rechts").tag(TileSide.right)
+            }
+            .pickerStyle(.segmented)
+            Toggle("Tegen de schermrand, los van de dock", isOn: b.edge)
+            Picker("Bron", selection: b.kind) {
+                ForEach(TileKind.allCases) { Text($0.label).tag($0) }
+            }
+            tileSourceFields(b)
+            if t.kind.choosesDisplay {
+                Picker("Weergave", selection: b.display) {
+                    Text("Waarde").tag(TileDisplay.value)
+                    Text("Ring").tag(TileDisplay.ring)
+                    Text("Status").tag(TileDisplay.status)
                 }
                 .pickerStyle(.segmented)
-                Toggle("Tegen de schermrand, los van de dock", isOn: $t.edge)
-                Picker("Bron", selection: $t.kind) {
-                    ForEach(TileKind.allCases) { Text($0.label).tag($0) }
-                }
-                tileSourceFields($t)
-                if t.kind.choosesDisplay {
-                    Picker("Weergave", selection: $t.display) {
-                        Text("Waarde").tag(TileDisplay.value)
-                        Text("Ring").tag(TileDisplay.ring)
-                        Text("Status").tag(TileDisplay.status)
-                    }
-                    .pickerStyle(.segmented)
-                }
-                if t.kind != .clock {
-                    HStack {
-                        TextField("Symbool: SF Symbol of mdi:naam", text: $t.symbol)
-                            .textFieldStyle(.roundedBorder)
-                        TileGlyph(name: t.symbol, size: 18, color: .primary)
-                            .frame(width: 26, height: 26)
-                        Button("Zoek…") { iconPickerID = t.id }
-                            .popover(isPresented: Binding(
-                                get: { iconPickerID == t.id },
-                                set: { on in if !on, iconPickerID == t.id { iconPickerID = nil } }
-                            ), arrowEdge: .bottom) {
-                                IconPickerView(current: t.symbol) { name in
-                                    $t.wrappedValue.symbol = name
-                                    iconPickerID = nil
-                                }
-                            }
-                    }
-                }
-                if t.kind.hasNumericValue {
-                    TextField("Eenheid, bijv. %", text: $t.unit)
-                }
-                if t.display == .ring && t.kind.hasNumericValue {
-                    slider("Ring leeg bij", $t.lo, -100...1000)
-                    slider("Ring vol bij", $t.hi, 0...1000)
-                }
-                if t.kind.hasInterval {
-                    Stepper(value: $t.interval, in: 5...3600, step: t.kind == .weather ? 60 : 5) {
-                        Text("Verversen elke \(Int(t.interval)) s")
-                    }
-                }
-                Picker("Bij klikken", selection: $t.action) {
-                    ForEach(TileAction.allCases) { Text($0.label).tag($0) }
-                }
-                if t.action != .none {
-                    HStack {
-                        TextField(t.action.placeholder, text: $t.actionTarget)
-                            .textFieldStyle(.roundedBorder)
-                        if t.action == .folder {
-                            Button("Kies…") { pickTileFolder($t) }
-                        }
-                    }
-                    if t.action == .ha {
-                        note("Scènes, scripts en knoppen worden uitgevoerd, schakelaars en lampen gaan aan of uit.")
-                    }
-                    if t.action == .goTo || t.action == .connect {
-                        note("Dit staat al in het invoerveld als het opent. Enter = openen, Esc = sluiten.")
-                    }
-                    HotKeyField(key: $t.hotkey)
-                }
-                Toggle("Eigen kleur", isOn: Binding(
-                    get: { t.color != nil },
-                    set: { on in $t.wrappedValue.color = on ? RGBA(0.35, 0.8, 1.0) : nil }
-                ))
-                if t.color != nil {
-                    ColorPicker("Kleur", selection: Binding(
-                        get: { t.color?.color ?? .blue },
-                        set: { $t.wrappedValue.color = RGBA(color: $0) }
-                    ), supportsOpacity: false)
-                }
-                HStack {
-                    Button { tileStore.move(t.id, by: -1) } label: { Image(systemName: "chevron.up") }
-                    Button { tileStore.move(t.id, by: 1) } label: { Image(systemName: "chevron.down") }
-                    Spacer()
-                    Button("Verwijder tegel", role: .destructive) {
-                        tileStore.tiles.removeAll { $0.id == t.id }
-                    }
-                }
-            } header: {
-                sectionHeader(t.title, "square.grid.2x2")
             }
+            if t.kind.hasInterval {
+                Stepper(value: b.interval, in: 5...3600, step: t.kind == .weather ? 60 : 5) {
+                    Text("Verversen elke \(Int(t.interval)) s")
+                }
+            }
+            HStack {
+                Button { tileStore.move(t.id, by: -1) } label: { Image(systemName: "chevron.left") }
+                    .help("Naar links")
+                Button { tileStore.move(t.id, by: 1) } label: { Image(systemName: "chevron.right") }
+                    .help("Naar rechts")
+                Spacer()
+                Button("Verwijder tegel", role: .destructive) {
+                    selectedTileID = nil
+                    tileStore.tiles.removeAll { $0.id == t.id }
+                }
+            }
+        } header: {
+            sectionHeader(t.title.isEmpty ? "Tegel" : t.title, "square.grid.2x2")
+        }
+
+        Section {
+            if t.kind != .clock {
+                HStack {
+                    TextField("Symbool: SF Symbol of mdi:naam", text: b.symbol)
+                        .textFieldStyle(.roundedBorder)
+                    TileGlyph(name: t.symbol, size: 18, color: .primary)
+                        .frame(width: 26, height: 26)
+                    Button("Zoek…") { iconPickerID = t.id }
+                        .popover(isPresented: Binding(
+                            get: { iconPickerID == t.id },
+                            set: { on in if !on, iconPickerID == t.id { iconPickerID = nil } }
+                        ), arrowEdge: .bottom) {
+                            IconPickerView(current: t.symbol) { name in
+                                b.wrappedValue.symbol = name
+                                iconPickerID = nil
+                            }
+                        }
+                }
+            }
+            if t.kind.hasNumericValue {
+                TextField("Eenheid, bijv. %", text: b.unit)
+            }
+            if t.display == .ring && t.kind.hasNumericValue {
+                slider("Ring leeg bij", b.lo, -100...1000)
+                slider("Ring vol bij", b.hi, 0...1000)
+            }
+            Toggle("Eigen kleur", isOn: Binding(
+                get: { t.color != nil },
+                set: { on in b.wrappedValue.color = on ? RGBA(0.35, 0.8, 1.0) : nil }
+            ))
+            if t.color != nil {
+                ColorPicker("Kleur", selection: Binding(
+                    get: { t.color?.color ?? .blue },
+                    set: { b.wrappedValue.color = RGBA(color: $0) }
+                ), supportsOpacity: false)
+            }
+        } header: {
+            sectionHeader("Uiterlijk", "paintbrush")
+        }
+
+        Section {
+            Picker("Bij klikken", selection: b.action) {
+                ForEach(TileAction.allCases) { Text($0.label).tag($0) }
+            }
+            if t.action != .none {
+                HStack {
+                    TextField(t.action.placeholder, text: b.actionTarget)
+                        .textFieldStyle(.roundedBorder)
+                    if t.action == .folder {
+                        Button("Kies…") { pickTileFolder(b) }
+                    }
+                }
+                if t.action == .ha {
+                    note("Scènes, scripts en knoppen worden uitgevoerd, schakelaars en lampen gaan aan of uit.")
+                }
+                if t.action == .goTo || t.action == .connect {
+                    note("Dit staat al in het invoerveld als het opent. Enter = openen, Esc = sluiten.")
+                }
+                HotKeyField(key: b.hotkey)
+            }
+        } header: {
+            sectionHeader("Bij klikken", "cursorarrow.click")
         }
     }
 
