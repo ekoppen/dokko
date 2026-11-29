@@ -105,6 +105,7 @@ struct DockTheme: Codable, Identifiable, Equatable {
     var iconBackgroundEnabled: Bool = false
     var iconBackgroundColor: RGBA = RGBA(1, 1, 1, 0.25)
     var iconInset: Double = 0
+    var iconTint: Double = 0        // 0 = original colors, 1 = fully tinted with the theme accent
     var showLabels: Bool = true
     var animResponse: Double = 0.22
     var animDamping: Double = 0.72
@@ -130,7 +131,7 @@ struct DockTheme: Codable, Identifiable, Equatable {
     var fixedWidth: Double = 0      // 0 = width follows content; otherwise fixed width with scrolling
 
     enum CodingKeys: String, CodingKey {
-        case id, name, shape, cornerRadius, colorA, useGradient, colorB, useBlur, borderColor, borderWidth, shadowRadius, iconSize, spacing, paddingTop, paddingBottom, paddingLeft, paddingRight, magnification, magnificationRange, bottomMargin, indicatorColor, iconShape, iconBackgroundEnabled, iconBackgroundColor, iconInset, showLabels, animResponse, animDamping, launchBounce, fadeDuration, showBackground, iconShadow, glowEnabled, glowColor, glowSize, glowIntensity, dimOthers, dimAmount, dimDesaturate, palette, offsetX, fixedWidth
+        case id, name, shape, cornerRadius, colorA, useGradient, colorB, useBlur, borderColor, borderWidth, shadowRadius, iconSize, spacing, paddingTop, paddingBottom, paddingLeft, paddingRight, magnification, magnificationRange, bottomMargin, indicatorColor, iconShape, iconBackgroundEnabled, iconBackgroundColor, iconInset, showLabels, animResponse, animDamping, launchBounce, fadeDuration, showBackground, iconShadow, glowEnabled, glowColor, glowSize, glowIntensity, dimOthers, dimAmount, dimDesaturate, palette, offsetX, fixedWidth, iconTint
     }
 
     init(id: UUID = UUID(), name: String) {
@@ -166,6 +167,7 @@ struct DockTheme: Codable, Identifiable, Equatable {
         if let v = try? c.decode(Bool.self, forKey: .iconBackgroundEnabled) { iconBackgroundEnabled = v }
         if let v = try? c.decode(RGBA.self, forKey: .iconBackgroundColor) { iconBackgroundColor = v }
         if let v = try? c.decode(Double.self, forKey: .iconInset) { iconInset = v }
+        if let v = try? c.decode(Double.self, forKey: .iconTint) { iconTint = v }
         if let v = try? c.decode(Bool.self, forKey: .showLabels) { showLabels = v }
         if let v = try? c.decode(Double.self, forKey: .animResponse) { animResponse = v }
         if let v = try? c.decode(Double.self, forKey: .animDamping) { animDamping = v }

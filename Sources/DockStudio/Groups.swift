@@ -61,12 +61,14 @@ final class DockPrefs: ObservableObject {
     @Published var groups: [DockGroup] { didSet { save() } }
     @Published var hidden: [String] { didSet { save() } }   // pinned apps that Dokko hides
     @Published var extra: [String] { didSet { save() } }    // extra pinned apps
+    @Published var customIcons: [String: String] { didSet { save() } }   // app path -> image path or symbol
 
     private let key = "dockstudio.dockprefs"
     private struct Blob: Codable {
         var groups: [DockGroup]
         var hidden: [String]
         var extra: [String]
+        var customIcons: [String: String]?
     }
 
     init() {
@@ -75,15 +77,17 @@ final class DockPrefs: ObservableObject {
             groups = b.groups
             hidden = b.hidden
             extra = b.extra
+            customIcons = b.customIcons ?? [:]
         } else {
             groups = []
             hidden = []
             extra = []
+            customIcons = [:]
         }
     }
 
     private func save() {
-        let b = Blob(groups: groups, hidden: hidden, extra: extra)
+        let b = Blob(groups: groups, hidden: hidden, extra: extra, customIcons: customIcons)
         if let data = try? JSONEncoder().encode(b) {
             UserDefaults.standard.set(data, forKey: key)
         }
@@ -255,6 +259,14 @@ struct ItemContextMenu: View {
                 Button("Force quit") { app.forceTerminate() }
             }
             Divider()
+            Menu("Change icon") {
+                Button("Choose image…") { IconChooser.chooseImage(for: item.id) }
+                Button("Choose symbol…") { IconChooser.chooseSymbol(for: item.id) }
+                if prefs.customIcons[item.id] != nil {
+                    Divider()
+                    Button("Reset to app icon") { prefs.setIcon(nil, for: item.id) }
+                }
+            }
             groupMenu
             if prefs.isInDock(item.id) {
                 Button("Remove from dock") { prefs.unpin(item.id) }
@@ -431,9 +443,7 @@ struct GroupCell: View {
     @State private var hovering = false
 
     private var icon: some View {
-        Image(nsImage: item.icon)
-            .resizable()
-            .interpolation(.high)
+        DockIconImage(item: item, theme: theme, size: CGFloat(style.iconSize))
             .frame(width: CGFloat(style.iconSize), height: CGFloat(style.iconSize))
             .scaleEffect(hovering && style.layout == .grid ? 1.12 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.7), value: hovering)

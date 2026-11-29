@@ -12,6 +12,7 @@ struct DockItem: Identifiable {
     var haEntity: String? = nil   // Home Assistant item
     var groupID: UUID? = nil      // group item
     var members: [DockItem] = []  // apps in the group
+    var customSymbol: String? = nil   // custom SF Symbol / mdi icon instead of the app icon
 }
 
 /// Loads the apps in the real Dock, plus running apps.
@@ -63,14 +64,18 @@ final class DockModel: ObservableObject {
             let path = u.standardizedFileURL.path
             guard seen.insert(path).inserted,
                   FileManager.default.fileExists(atPath: path) else { continue }
-            let icon = NSWorkspace.shared.icon(forFile: path)
+            let custom = DockPrefs.shared.customIcons[path]
+            let isFile = custom?.hasPrefix("/") == true
+            let icon = (isFile ? custom.flatMap(NSImage.init(contentsOfFile:)) : nil)
+                ?? NSWorkspace.shared.icon(forFile: path)
             result.append(DockItem(
                 id: path,
                 name: FileManager.default.displayName(atPath: path),
                 url: u,
                 icon: icon,
                 isRunning: runningURLs.contains(path),
-                isTrash: false
+                isTrash: false,
+                customSymbol: isFile ? nil : custom
             ))
         }
 

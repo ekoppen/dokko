@@ -133,6 +133,7 @@ struct SettingsView: View {
             Divider()
             Form { content }
                 .formStyle(.grouped)
+                .multilineTextAlignment(.leading)   // grouped forms right-align text fields by default
         }
     }
 
@@ -302,6 +303,8 @@ struct SettingsView: View {
             }
             slider("Icon inset", store.binding(\.iconInset), 0...20)
             slider("Shadow under icons", store.binding(\.iconShadow), 0...20)
+            slider("Tint with theme color", store.binding(\.iconTint), 0...1, decimals: 2)
+            note("Recolors every app icon in the accent color of the theme. Right-click an app in the dock > Change icon for a custom image or symbol.")
         } header: {
             sectionHeader("Icon shape", "app")
         }

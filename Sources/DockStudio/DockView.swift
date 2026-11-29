@@ -318,9 +318,7 @@ struct DockIconView: View {
             if theme.iconBackgroundEnabled {
                 shape.fill(theme.iconBackgroundColor.color)
             }
-            Image(nsImage: item.icon)
-                .resizable()
-                .interpolation(.high)
+            DockIconImage(item: item, theme: theme, size: size - inset * 2)
                 .padding(inset)
         }
         .frame(width: size, height: size)

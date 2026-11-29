@@ -101,7 +101,7 @@ struct HotKeyField: View {
 
 // MARK: Input field (go to folder / connect to server)
 
-private final class KeyPanel: NSPanel {
+final class KeyPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override func cancelOperation(_ sender: Any?) { close() }
     override func resignKey() { super.resignKey(); close() }
@@ -133,6 +133,9 @@ final class InputPopup {
             guard let p, let content = p.contentView, let field = Self.textField(in: content) else { return }
             p.makeKey()
             p.makeFirstResponder(field)
+            // AppKit selects all text on focus; put the cursor at the end so you can keep typing.
+            let end = (field.stringValue as NSString).length
+            field.currentEditor()?.selectedRange = NSRange(location: end, length: 0)
         }
     }
 
