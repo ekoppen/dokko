@@ -787,6 +787,8 @@ struct SettingsView: View {
                 Divider()
                 Button("Knop: map openen") { tileStore.add(.folder) }
                 Button("Knop: server verbinden") { tileStore.add(.server) }
+                Button("Invoerveld: ga naar map") { tileStore.add(.goTo) }
+                Button("Invoerveld: verbind met server") { tileStore.add(.connect) }
                 Divider()
                 Button("Eigen shell-commando") { tileStore.add(.command) }
                 Button("URL met JSON") { tileStore.add(.url) }
@@ -861,6 +863,10 @@ struct SettingsView: View {
                     if t.action == .ha {
                         note("Scènes, scripts en knoppen worden uitgevoerd, schakelaars en lampen gaan aan of uit.")
                     }
+                    if t.action == .goTo || t.action == .connect {
+                        note("Dit staat al in het invoerveld als het opent. Enter = openen, Esc = sluiten.")
+                    }
+                    HotKeyField(key: $t.hotkey)
                 }
                 Toggle("Eigen kleur", isOn: Binding(
                     get: { t.color != nil },

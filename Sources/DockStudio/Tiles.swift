@@ -30,7 +30,7 @@ enum TileKind: String, Codable, CaseIterable, Identifiable {
 }
 
 enum TileAction: String, Codable, CaseIterable, Identifiable {
-    case none, folder, server, url, shell, ha
+    case none, folder, server, url, shell, ha, goTo, connect
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -40,6 +40,8 @@ enum TileAction: String, Codable, CaseIterable, Identifiable {
         case .url: return "Webadres openen"
         case .shell: return "Shell-commando uitvoeren"
         case .ha: return "Home Assistant-actie"
+        case .goTo: return "Invoerveld: ga naar map"
+        case .connect: return "Invoerveld: verbind met server"
         }
     }
     var placeholder: String {
@@ -50,6 +52,8 @@ enum TileAction: String, Codable, CaseIterable, Identifiable {
         case .url: return "https://home.example.nl"
         case .shell: return "open -a Terminal"
         case .ha: return "script.film_avond of light.woonkamer"
+        case .goTo: return "~/Documents of /Volumes/DATA"
+        case .connect: return "smb://nas.local/share"
         }
     }
 }
@@ -96,10 +100,11 @@ struct TileConfig: Codable, Identifiable, Equatable {
     var timezone = ""               // klok: leeg = lokale tijd
     var place = ""                  // weer: plaatsnaam
     var edge = false                // tegen de schermrand i.p.v. naast de dock
+    var hotkey: HotKey? = nil       // sneltoets die hetzelfde doet als een klik
 
     enum CodingKeys: String, CodingKey {
         case id, title, kind, side, symbol, display, entity, command, url, jsonPath
-        case metric, period, unit, lo, hi, interval, color, action, actionTarget, timezone, place, edge
+        case metric, period, unit, lo, hi, interval, color, action, actionTarget, timezone, place, edge, hotkey
     }
 
     init() {}
@@ -128,6 +133,7 @@ struct TileConfig: Codable, Identifiable, Equatable {
         timezone = c.get(.timezone, "")
         place = c.get(.place, "")
         edge = c.get(.edge, false)
+        hotkey = try? c.decode(HotKey.self, forKey: .hotkey)
     }
 }
 
@@ -179,14 +185,14 @@ final class TileStore: ObservableObject {
     static let shared = TileStore()
     static let defaultGap = 12.0
 
-    @Published var tiles: [TileConfig] { didSet { save() } }
+    @Published var tiles: [TileConfig] { didSet { save(); registerHotKeys() } }
     /// Afstand tussen dock en tegels, per kant.
     @Published var gapLeft: Double { didSet { save() } }
     @Published var gapRight: Double { didSet { save() } }
     /// Afstand van randtegels tot de schermrand, per kant (nil = zelfde als de afstand tot de onderrand).
     @Published var edgeLeft: Double? { didSet { save() } }
     @Published var edgeRight: Double? { didSet { save() } }
-    @Published var enabled: Bool { didSet { save() } }
+    @Published var enabled: Bool { didSet { save(); registerHotKeys() } }
     @Published var leftTheme: UUID? { didSet { save() } }
     @Published var rightTheme: UUID? { didSet { save() } }
 
@@ -227,6 +233,16 @@ final class TileStore: ObservableObject {
             edgeLeft = nil
             edgeRight = nil
         }
+        DispatchQueue.main.async { self.registerHotKeys() }
+    }
+
+    private func registerHotKeys() {
+        let list: [(HotKey, () -> Void)] = enabled ? tiles.compactMap { t in
+            guard let k = t.hotkey, t.action != .none else { return nil }
+            let id = t.id
+            return (k, { TileStore.shared.tiles.first { $0.id == id }.map(TileStore.shared.perform) })
+        } : []
+        HotKeys.shared.register(list)
     }
 
     private func save() {
@@ -319,10 +335,11 @@ final class TileStore: ObservableObject {
     // Acties
 
     func perform(_ t: TileConfig) {
+        if t.action == .goTo || t.action == .connect { InputPopup.shared.show(t); return }
         var target = t.actionTarget.trimmingCharacters(in: .whitespacesAndNewlines)
         guard t.action != .none, !target.isEmpty else { return }
         switch t.action {
-        case .none:
+        case .none, .goTo, .connect:
             break
         case .folder:
             NSWorkspace.shared.open(URL(fileURLWithPath: (target as NSString).expandingTildeInPath))
@@ -346,7 +363,7 @@ final class TileStore: ObservableObject {
 
     // Voorbeeldtegels
 
-    enum Preset { case printer, vpn, claude, cpu, battery, command, url, clock, weather, folder, server }
+    enum Preset { case printer, vpn, claude, cpu, battery, command, url, clock, weather, folder, server, goTo, connect }
 
     func add(_ p: Preset) {
         var t = TileConfig()
@@ -376,6 +393,12 @@ final class TileStore: ObservableObject {
         case .server:
             t.title = "Server"; t.kind = .button; t.symbol = "externaldrive.connected.to.line.below.fill"
             t.action = .server; t.actionTarget = "smb://"
+        case .goTo:
+            t.title = "Ga naar"; t.kind = .button; t.symbol = "folder.badge.gearshape"
+            t.action = .goTo; t.actionTarget = "~/"
+        case .connect:
+            t.title = "Verbind"; t.kind = .button; t.symbol = "server.rack"
+            t.action = .connect; t.actionTarget = "smb://"
         }
         tiles.append(t)
         refreshAll()
