@@ -9,12 +9,12 @@ struct DockItem: Identifiable {
     let icon: NSImage
     let isRunning: Bool
     let isTrash: Bool
-    var haEntity: String? = nil   // Home Assistant-item
-    var groupID: UUID? = nil      // groep-item
-    var members: [DockItem] = []  // apps in de groep
+    var haEntity: String? = nil   // Home Assistant item
+    var groupID: UUID? = nil      // group item
+    var members: [DockItem] = []  // apps in the group
 }
 
-/// Haalt de apps op die in het echte Dock staan, plus draaiende apps.
+/// Loads the apps in the real Dock, plus running apps.
 final class DockModel: ObservableObject {
     static let shared = DockModel()
 
@@ -45,12 +45,12 @@ final class DockModel: ObservableObject {
         let hiddenPaths = Set(DockPrefs.shared.hidden)
         urls += Self.pinnedAppURLs().filter { !hiddenPaths.contains($0.standardizedFileURL.path) }
         urls += DockPrefs.shared.extra.map { URL(fileURLWithPath: $0) }
-        // Apps die alleen in een groep staan
+        // Apps that only live in a group
         for g in DockPrefs.shared.groups {
             for m in g.members where !m.hasPrefix("ha:") { urls.append(URL(fileURLWithPath: m)) }
         }
 
-        // Draaiende apps die niet vastgepind zijn
+        // Running apps that are not pinned
         let known = Set(urls.map { $0.standardizedFileURL.path })
         for app in running where app.activationPolicy == .regular {
             guard let u = app.bundleURL, u.path != Bundle.main.bundleURL.path else { continue }
@@ -74,7 +74,7 @@ final class DockModel: ObservableObject {
             ))
         }
 
-        // Home Assistant-items
+        // Home Assistant items
         let ha = HAStore.shared
         if ha.config.enabled {
             let referenced = Set(DockPrefs.shared.groups.flatMap { $0.members }.filter { $0.hasPrefix("ha:") })
@@ -93,7 +93,7 @@ final class DockModel: ObservableObject {
             }
         }
 
-        // Groepen: leden verdwijnen uit de rij en worden vervangen door één groepsicoon.
+        // Groups: members leave the row and are replaced by a single group icon.
         var memberToGroup: [String: DockGroup] = [:]
         for g in DockPrefs.shared.groups {
             for p in g.members where memberToGroup[p] == nil { memberToGroup[p] = g }
@@ -118,10 +118,10 @@ final class DockModel: ObservableObject {
             result = grouped
         }
 
-        // Prullenmand
+        // Trash
         let trash = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash")
         result.append(DockItem(
-            id: "trash", name: "Prullenmand", url: trash,
+            id: "trash", name: "Trash", url: trash,
             icon: NSWorkspace.shared.icon(forFile: trash.path),
             isRunning: false, isTrash: true
         ))
@@ -131,7 +131,7 @@ final class DockModel: ObservableObject {
         bouncing = bouncing.subtracting(runningIDs)
     }
 
-    /// Leest de vastgepinde apps uit de Dock-voorkeuren.
+    /// Reads the pinned apps from the Dock preferences.
     static func pinnedAppURLs() -> [URL] {
         guard let apps = CFPreferencesCopyAppValue("persistent-apps" as CFString,
                                                    "com.apple.dock" as CFString) as? [[String: Any]]

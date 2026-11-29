@@ -2,55 +2,78 @@
 
 # Dokko
 
-Dokko is een eigen, volledig themabare dock voor macOS, gebouwd met Swift en SwiftUI (macOS 13+).
+Dokko is a fully themeable dock for macOS, built with Swift and SwiftUI (macOS 13+).
 
-macOS laat het echte Dock niet van kleur of vorm veranderen. Dokko tekent daarom een
-eigen dock-venster onderaan het scherm en zet het echte Dock op autohide met een enorme
-vertraging, zodat het niet in beeld komt. Bij afsluiten wordt het echte Dock hersteld.
+macOS doesn't let you change the color or shape of the real Dock. Instead, Dokko draws its own
+dock window at the bottom of the screen and sets the real Dock to autohide with a huge delay, so
+it stays out of sight. When Dokko quits, the real Dock is restored.
 
-## Functies
+## Install
 
-- **Groepen:** zet apps samen in één icoon (klik om uit te klappen). Indelen via Instellingen > Groepen of met rechtsklik op een app.
-- **Rechtermuisknop:** openen, tonen in Finder, verbergen/stoppen, toevoegen aan een groep, vastzetten of verwijderen uit de dock (alleen binnen Dokko, het echte Dock blijft ongemoeid).
-- **Thema's:** vorm, kleur, kleurverloop, glas-blur, rand, schaduw, marges, icoonvorm, labels.
-  Zonder achtergrond kan ook, dan blijven alleen de iconen over.
-- **Positie:** vrij verticaal (ook negatief, deels onder de schermrand) en horizontaal.
-- **Hover:** vloeiende vergroting zoals het echte Dock, glow achter het icoon, andere iconen dimmen.
-- **Animatie:** veerinstellingen, stuiteren bij openen van een app, fade bij verbergen.
-- **Vensters van andere apps:** ruimte vrijhouden (vensters schuiven/krimpen boven de dock) of de dock
-  slim verbergen als een venster erover ligt. De dock verdwijnt ook in volledig scherm.
-- **Paletten:** negen ingebouwde paletten (Catppuccin, Gruvbox, Tokyo Night, Nord, ...), palet uit je
-  wallpaper, en het wallpaper automatisch volgen.
-- **Thema's als bestanden:** json in `~/.config/dockstudio/themes`, handig voor je dotfiles.
-- **Hooks:** scripts in `~/.config/dockstudio/hooks` draaien bij een themawissel, met de kleuren als
-  omgevingsvariabelen.
-- **Home Assistant:** lampen, schakelaars en scènes als iconen in de dock, en lampen die de kleur
-  van het thema overnemen.
+Download the latest `Dokko-vX.Y-macos-arm64.zip` from
+[Releases](https://github.com/ekoppen/dokko/releases), unzip it and move `Dokko.app` to
+Applications. The app isn't notarized, so the first time, right-click it and choose **Open**
+(or run `xattr -dr com.apple.quarantine /Applications/Dokko.app`).
 
-## Bouwen en starten
+Dokko lives in the menu bar. Updates can be installed from the menu bar icon or from
+Settings > Behavior.
 
-Vereist: macOS 13 of nieuwer en het volledige **Xcode** (niet alleen de Command Line Tools).
+## Features
+
+- **Groups:** combine apps into a single icon (click to expand). Set up via Settings > Groups or by
+  right-clicking an app.
+- **Context menu:** open, show in Finder, hide/quit, add to a group, pin or remove from the dock
+  (inside Dokko only; the real Dock is left untouched).
+- **Themes:** shape, color, gradient, glass blur, border, shadow, padding, icon shape, labels.
+  You can also hide the background so only the icons remain.
+- **Position and width:** free vertical (even negative, partly below the screen edge) and
+  horizontal position, and an optional fixed width with horizontal scrolling.
+- **Hover:** smooth magnification like the real Dock, glow behind the icon, dimming of other icons.
+- **Animation:** spring settings, bounce when launching an app, fade when hiding.
+- **Other apps' windows:** keep space free (windows are moved/shrunk above the dock) or smart-hide
+  the dock when a window covers it. The dock also hides for full-screen apps.
+- **Palettes:** nine built-in palettes (Catppuccin, Gruvbox, Tokyo Night, Nord, ...), a palette
+  from your wallpaper, and automatically following the wallpaper.
+- **Tiles (second dock):** small live tiles left and right of the dock, or at the screen edge:
+  Home Assistant sensors, shell commands, JSON from a URL, VPN status, CPU/memory/battery/disk,
+  Claude Code usage, clock and weather. Any tile can be a button (open a folder, connect to a
+  server, open a URL, run a command, trigger a Home Assistant action) with an optional global
+  hotkey. Icons can be SF Symbols or Material Design Icons (`mdi:name`).
+- **Quick input fields:** "Go to folder" and "Connect to server" tiles open a Spotlight-style
+  input field, also via a hotkey.
+- **Themes as files:** JSON in `~/.config/dockstudio/themes`, handy for your dotfiles.
+- **Hooks:** scripts in `~/.config/dockstudio/hooks` run on every theme change, with the colors as
+  environment variables.
+- **Home Assistant:** lights, switches and scenes as dock icons, and lights that follow the theme
+  color.
+
+## Build and run
+
+Requires macOS 13 or later and the full **Xcode** (not just the Command Line Tools).
 
 ```
 sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
-swift run              # snel proberen
-./build-app.sh         # maakt Dokko.app (menubalk-app)
+swift run              # quick try
+./build-app.sh         # builds Dokko.app (menu bar app)
 ```
 
-Of open `Package.swift` in Xcode en druk op Run.
+Or open `Package.swift` in Xcode and press Run.
 
-## Rechten
+Releases are built by GitHub Actions when a tag is pushed (`git tag v1.0 && git push origin v1.0`).
+Version numbers are compared per part as whole numbers, so `0.17` comes after `0.5`.
 
-- **Toegankelijkheid:** nodig voor ruimte vrijhouden, slim verbergen en de volledig-scherm-detectie.
-  Bij `swift run` geef je dit aan Terminal, bij `Dokko.app` aan Dokko.
-- **Lokaal netwerk:** voor Home Assistant.
-- **Sleutelhanger:** het Home Assistant-token wordt daar bewaard, nooit in een bestand of in git.
+## Permissions
 
-## Thema-bestand
+- **Accessibility:** needed for keeping space free and smart hide. Full-screen detection also
+  works without it. With `swift run`, grant it to Terminal; with `Dokko.app`, to Dokko.
+- **Local network:** for Home Assistant.
+- **Keychain:** Home Assistant and tile tokens are stored there, never in a file or in git.
+
+## Theme file
 
 ```json
 {
-  "name": "Mijn thema",
+  "name": "My theme",
   "style": "neon",
   "palette": {
     "background": "#282828",
@@ -60,17 +83,17 @@ Of open `Package.swift` in Xcode en druk op Run.
 }
 ```
 
-`style` is `glass`, `solid`, `neon` of `iconsOnly`. `surface` en `secondary` mogen ontbreken.
+`style` is `glass`, `solid`, `neon` or `iconsOnly`. `surface` and `secondary` are optional.
 
 ## Hooks
 
-Uitvoerbare scripts (`chmod +x`) in `~/.config/dockstudio/hooks` krijgen deze variabelen:
+Executable scripts (`chmod +x`) in `~/.config/dockstudio/hooks` get these variables:
 `DOCKSTUDIO_THEME`, `DOCKSTUDIO_BG`, `DOCKSTUDIO_SURFACE`, `DOCKSTUDIO_FG`,
 `DOCKSTUDIO_ACCENT`, `DOCKSTUDIO_SECONDARY`, `DOCKSTUDIO_WALLPAPER`.
 
-## Als het echte Dock verborgen blijft (bijv. na een crash)
+## If the real Dock stays hidden (e.g. after a crash)
 
-Kies "Herstel echte Dock" in het menubalk-icoon, of in Terminal:
+Choose "Restore real Dock" from the menu bar icon, or run in Terminal:
 
 ```
 defaults delete com.apple.dock autohide-delay
@@ -79,13 +102,18 @@ defaults delete com.apple.dock autohide
 killall Dock
 ```
 
-## Beperkingen
+## Limitations
 
-- Het systeem reserveert geen schermruimte voor Dokko; vensters worden via de Toegankelijkheids-API
-  bijgestuurd (ongeveer 3 keer per seconde), dus er kan een korte "sprong" zichtbaar zijn.
-- Werkt op het hoofdscherm. Bewegende wallpapers worden niet gelezen voor het palet.
+- macOS doesn't reserve screen space for Dokko; windows are adjusted via the Accessibility API
+  (about 3 times per second), so you may see a brief "jump".
+- Works on the main display. Dynamic wallpapers can't be read for the palette.
+- Material Design Icons are downloaded on first use (jsDelivr, with GitHub as fallback) and cached.
 
-## Ideeën
+## Ideas
 
-Dock links/rechts, slepen om de volgorde te wijzigen, rechtermuisklik-menu, audio-reactieve glow,
-meerdere docks per Space, thema's die wisselen per tijd of app.
+Vertical dock on the left/right edge, audio-reactive glow, a dock per Space, themes that switch
+by time of day or by app.
+
+## License
+
+Dokko is free software, licensed under the [GNU General Public License v3.0](LICENSE).

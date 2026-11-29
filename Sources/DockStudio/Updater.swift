@@ -1,7 +1,7 @@
 import Foundation
 import AppKit
 
-/// Zoekt nieuwe releases op GitHub en installeert ze (vervangt de app en start opnieuw).
+/// Looks for new releases on GitHub and installs them (replaces the app and relaunches).
 @MainActor
 final class Updater: ObservableObject {
     static let shared = Updater()
@@ -38,7 +38,7 @@ final class Updater: ObservableObject {
         Keychain.set(t, account: tokenAccount)
         cachedToken = t.isEmpty ? nil : t
         tokenSaved = cachedToken != nil
-        status = tokenSaved ? "GitHub-token opgeslagen." : "GitHub-token verwijderd."
+        status = tokenSaved ? "GitHub token saved." : "GitHub token removed."
     }
 
     func checkOnLaunch() {
@@ -46,7 +46,7 @@ final class Updater: ObservableObject {
         Task { await check(silent: true) }
     }
 
-    // MARK: Zoeken
+    // MARK: Checking
 
     private struct Release: Decodable {
         struct Asset: Decodable { let name: String; let url: String }
@@ -68,7 +68,7 @@ final class Updater: ObservableObject {
         guard !busy else { return }
         busy = true
         defer { busy = false }
-        if !silent { status = "Zoeken naar updates…" }
+        if !silent { status = "Checking for updates…" }
         do {
             let url = URL(string: "https://api.github.com/repos/\(Self.repo)/releases?per_page=10")!
             let (data, resp) = try await URLSession.shared.data(
@@ -77,8 +77,8 @@ final class Updater: ObservableObject {
             guard code == 200 else {
                 if !silent {
                     status = (code == 404 || code == 401 || code == 403)
-                        ? "Geen toegang tot GitHub (\(code)). De repo is privé: vul hieronder een token in."
-                        : "GitHub gaf fout \(code)."
+                        ? "No access to GitHub (\(code)). The repo is private: enter a token below."
+                        : "GitHub returned error \(code)."
                 }
                 return
             }
@@ -87,21 +87,21 @@ final class Updater: ObservableObject {
             guard let rel = releases.first(where: { !$0.draft }),
                   let asset = rel.assets.first(where: { $0.name.hasSuffix(".zip") && $0.name.contains(arch) })
                         ?? rel.assets.first(where: { $0.name.hasSuffix(".zip") }) else {
-                if !silent { status = "Geen release gevonden." }
+                if !silent { status = "No release found." }
                 return
             }
             let latest = rel.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
             if Self.isNewer(latest, than: currentVersion) {
                 availableVersion = latest
                 assetURL = URL(string: asset.url)
-                status = "Versie \(latest) is beschikbaar (je hebt \(currentVersion))."
+                status = "Version \(latest) is available (you have \(currentVersion))."
             } else {
                 availableVersion = nil
                 assetURL = nil
-                if !silent { status = "Je hebt de nieuwste versie (\(currentVersion))." }
+                if !silent { status = "You're up to date (\(currentVersion))." }
             }
         } catch {
-            if !silent { status = "Zoeken mislukt: \(error.localizedDescription)" }
+            if !silent { status = "Check failed: \(error.localizedDescription)" }
         }
     }
 
@@ -125,7 +125,7 @@ final class Updater: ObservableObject {
         return false
     }
 
-    // MARK: Installeren
+    // MARK: Installing
 
     func install() async {
         guard !busy, let assetURL, let version = availableVersion else { return }
@@ -133,17 +133,17 @@ final class Updater: ObservableObject {
         defer { busy = false }
         let appURL = Bundle.main.bundleURL
         guard appURL.pathExtension == "app" else {
-            status = "Updaten kan alleen vanuit een app-bundel (niet met swift run)."
+            status = "Updating only works from an app bundle (not with swift run)."
             return
         }
         do {
-            status = "Downloaden van \(version)…"
+            status = "Downloading \(version)…"
             let (tmp, resp) = try await URLSession.shared.download(
                 for: makeRequest(assetURL, accept: "application/octet-stream"))
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-            guard code == 200 else { status = "Download mislukt (fout \(code))."; return }
+            guard code == 200 else { status = "Download failed (error \(code))."; return }
 
-            status = "Uitpakken…"
+            status = "Unpacking…"
             let work = FileManager.default.temporaryDirectory
                 .appendingPathComponent("dockstudio-update-\(UUID().uuidString)")
             try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
@@ -152,25 +152,25 @@ final class Updater: ObservableObject {
             let out = work.appendingPathComponent("out")
             try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
             guard run("/usr/bin/ditto", ["-x", "-k", zip.path, out.path]) == 0 else {
-                status = "Uitpakken mislukt."
+                status = "Unpacking failed."
                 return
             }
             let found = (try? FileManager.default.contentsOfDirectory(atPath: out.path))?
                 .first(where: { $0.hasSuffix(".app") })
             guard let appName = found else {
-                status = "Geen app gevonden in de download."
+                status = "No app found in the download."
                 return
             }
             let newApp = out.appendingPathComponent(appName)
             guard FileManager.default.isWritableFile(atPath: appURL.deletingLastPathComponent().path) else {
-                status = "Geen schrijfrechten op \(appURL.deletingLastPathComponent().path)."
+                status = "No write permission for \(appURL.deletingLastPathComponent().path)."
                 return
             }
 
-            // Nieuwe app krijgt de naam uit de download (Dokko.app), ook als de oude anders heette.
+            // The new app takes the name from the download (Dokko.app), even if the old one was named differently.
             let target = appURL.deletingLastPathComponent().appendingPathComponent(appName)
 
-            // Hulpscript: wacht tot deze app stopt, vervangt hem en start de nieuwe.
+            // Helper script: waits for this app to quit, replaces it and launches the new one.
             let script = """
             while kill -0 \(ProcessInfo.processInfo.processIdentifier) 2>/dev/null; do sleep 0.3; done
             rm -rf "\(appURL.path)" "\(target.path)"
@@ -183,10 +183,10 @@ final class Updater: ObservableObject {
             p.executableURL = URL(fileURLWithPath: "/bin/sh")
             p.arguments = ["-c", script]
             try p.run()
-            status = "Herstarten…"
+            status = "Relaunching…"
             NSApp.terminate(nil)
         } catch {
-            status = "Updaten mislukt: \(error.localizedDescription)"
+            status = "Update failed: \(error.localizedDescription)"
         }
     }
 

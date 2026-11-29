@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import Combine
 
-/// Beheert het zwevende dock-venster onderaan het scherm.
+/// Manages the floating dock window at the bottom of the screen.
 final class DockWindowController {
     static let shared = DockWindowController()
 
@@ -15,7 +15,7 @@ final class DockWindowController {
     private var edgePanels: [TileSide: NSPanel] = [:]
     private var panelHidden = false
 
-    // Slim verbergen
+    // Smart hide
     private var wantsHidden = false
     private var revealed = false
     private var fullScreenHidden = false
@@ -40,13 +40,13 @@ final class DockWindowController {
         mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] _ in
             self?.mouseMoved()
         }
-        // Zolang het venster muisevents accepteert komen die via de lokale monitor binnen.
+        // While the window accepts mouse events, they arrive via the local monitor.
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] event in
             self?.mouseMoved()
             return event
         }
 
-        // Horizontaal scrollen bij een vaste dock-breedte.
+        // Horizontal scrolling when the dock has a fixed width.
         scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
             self?.scrolled(event)
             return event
@@ -67,7 +67,7 @@ final class DockWindowController {
         DockHover.shared.scroll = min(max(cur - step, 0), maxS)
     }
 
-    /// Past venster en systeem-Dock aan op de huidige instellingen.
+    /// Applies the current settings to the window and the system Dock.
     func apply() {
         if store.dockEnabled {
             if panel == nil { createPanel() }
@@ -98,7 +98,7 @@ final class DockWindowController {
         SystemDock.restore()
     }
 
-    // MARK: Slim verbergen
+    // MARK: Smart hide
 
     func setWantsHidden(_ v: Bool) {
         guard wantsHidden != v else { return }
@@ -125,8 +125,8 @@ final class DockWindowController {
         refreshHitTest()
     }
 
-    /// Het venster is groter dan de zichtbare dock (ruimte voor vergroting, labels, schaduw).
-    /// Alleen op de dock zelf vangt het venster muisevents; daarboven gaat alles door naar de apps eronder.
+    /// The window is larger than the visible dock (room for magnification, labels, shadow).
+    /// The window only catches mouse events on the dock itself; above it, everything passes through to the apps below.
     private func refreshHitTest() {
         refreshEdgeHitTest()
         guard let panel else { return }
@@ -146,7 +146,7 @@ final class DockWindowController {
         let rect = NSRect(x: f.midX - baseW / 2 - extraX, y: yMin,
                           width: baseW + extraX * 2, height: f.minY + top - yMin)
 
-        // Kanten met klikbare tegels vangen ook muisevents.
+        // Sides with clickable tiles catch mouse events too.
         var inside = rect.contains(loc)
         if !inside, TileStore.shared.enabled {
             let band = NSRect(x: f.minX, y: f.minY + max(bottom - 4, 0),
@@ -185,7 +185,7 @@ final class DockWindowController {
         }
     }
 
-    // MARK: Venster
+    // MARK: Window
 
     private func createPanel() {
         let p = NSPanel(contentRect: .zero,
@@ -213,7 +213,7 @@ final class DockWindowController {
         syncEdgePanels()
     }
 
-    // MARK: Tegels tegen de schermrand
+    // MARK: Tiles at the screen edge
 
     private func makeEdgePanel(_ side: TileSide) -> NSPanel {
         let p = NSPanel(contentRect: .zero,
@@ -231,7 +231,7 @@ final class DockWindowController {
         return p
     }
 
-    /// Maakt, verplaatst of verbergt de vensters voor tegels die tegen de schermrand staan.
+    /// Creates, moves or hides the windows for tiles at the screen edge.
     private func syncEdgePanels() {
         guard let screen = NSScreen.screens.first else { return }
         let t = store.theme
@@ -251,7 +251,7 @@ final class DockWindowController {
         }
     }
 
-    /// Randtegels vangen alleen muisevents boven een tegel met een actie.
+    /// Edge tiles only catch mouse events over a tile with an action.
     private func refreshEdgeHitTest() {
         guard !edgePanels.isEmpty, let screen = NSScreen.screens.first else { return }
         let t = store.theme

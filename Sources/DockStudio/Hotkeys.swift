@@ -2,14 +2,14 @@ import SwiftUI
 import AppKit
 import Carbon
 
-// MARK: Sneltoets (werkt overal, zonder Toegankelijkheid)
+// MARK: Hotkey (works everywhere, no Accessibility needed)
 
 struct HotKey: Codable, Equatable {
     var keyCode: UInt32
     var modifiers: UInt32   // Carbon-modifiers (cmdKey, optionKey, ...)
-    var label: String       // bijv. "⌥⌘G"
+    var label: String       // e.g. "⌥⌘G"
 
-    /// Maakt een sneltoets van een toetsaanslag; nil zonder ⌘, ⌥ of ⌃.
+    /// Creates a hotkey from a key press; nil without ⌘, ⌥ or ⌃.
     init?(event e: NSEvent) {
         let f = e.modifierFlags
         guard f.contains(.command) || f.contains(.option) || f.contains(.control) else { return nil }
@@ -31,7 +31,7 @@ final class HotKeys {
     private var actions: [UInt32: () -> Void] = [:]
     private var handlerInstalled = false
 
-    /// Vervangt alle geregistreerde sneltoetsen.
+    /// Replaces all registered hotkeys.
     func register(_ list: [(HotKey, () -> Void)]) {
         refs.forEach { UnregisterEventHotKey($0) }
         refs = []
@@ -45,7 +45,7 @@ final class HotKeys {
                 refs.append(ref)
                 actions[id.id] = action
             } else {
-                NSLog("Dokko: sneltoets %@ niet beschikbaar (fout %d)", key.label, status)
+                NSLog("Dokko: hotkey %@ unavailable (error %d)", key.label, status)
             }
         }
     }
@@ -64,22 +64,22 @@ final class HotKeys {
     }
 }
 
-/// Knop in de instellingen: klik en druk een toetscombinatie in. Esc annuleert.
+/// Settings button: click, then press a key combination. Esc cancels.
 struct HotKeyField: View {
     @Binding var key: HotKey?
     @State private var monitor: Any?
 
     var body: some View {
         HStack {
-            Text("Sneltoets")
+            Text("Hotkey")
             Spacer()
-            Button(monitor != nil ? "Druk een toetscombinatie…" : (key?.label ?? "Instellen")) {
+            Button(monitor != nil ? "Press a key combination…" : (key?.label ?? "Set")) {
                 monitor == nil ? start() : stop()
             }
             if key != nil {
                 Button { key = nil } label: { Image(systemName: "xmark.circle.fill") }
                     .buttonStyle(.borderless)
-                    .help("Sneltoets wissen")
+                    .help("Clear hotkey")
             }
         }
         .onDisappear(perform: stop)
@@ -99,7 +99,7 @@ struct HotKeyField: View {
     }
 }
 
-// MARK: Invoerveld (ga naar map / verbind met server)
+// MARK: Input field (go to folder / connect to server)
 
 private final class KeyPanel: NSPanel {
     override var canBecomeKey: Bool { true }
@@ -128,7 +128,7 @@ final class InputPopup {
         panel = p
         NSApp.activate(ignoringOtherApps: true)
         p.makeKeyAndOrderFront(nil)
-        // SwiftUI's @FocusState komt te vroeg (venster nog niet key): zet de focus zelf zodra het venster key is.
+        // SwiftUI's @FocusState fires too early (window not key yet): set focus ourselves once the window is key.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak p] in
             guard let p, let content = p.contentView, let field = Self.textField(in: content) else { return }
             p.makeKey()

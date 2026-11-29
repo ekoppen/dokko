@@ -1,6 +1,6 @@
 #!/bin/bash
-# Bouwt Dokko.app (menubalk-app zonder eigen Dock-icoon)
-# Gebruik: ./build-app.sh [versie]   (standaard 0.9)
+# Builds Dokko.app (menu bar app without its own Dock icon)
+# Usage: ./build-app.sh [version]   (default 0.9)
 set -e
 VERSION="${1:-0.9}"
 cd "$(dirname "$0")"
@@ -12,7 +12,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 cp .build/release/Dokko "$APP/Contents/MacOS/Dokko"
 
-# App-icoon: Resources/AppIcon.png (1024x1024) -> AppIcon.icns
+# App icon: Resources/AppIcon.png (1024x1024) -> AppIcon.icns
 mkdir -p "$APP/Contents/Resources"
 if [ -f Resources/AppIcon.png ]; then
   ICONSET="$(mktemp -d)/AppIcon.iconset"
@@ -39,10 +39,10 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSUIElement</key><true/>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
-  <key>NSLocalNetworkUsageDescription</key><string>Dokko verbindt met je Home Assistant op het lokale netwerk.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Dokko connects to your Home Assistant on the local network.</string>
 </dict>
 </plist>
 EOF
 
 codesign --force --sign - "$APP" 2>/dev/null || true
-echo "Klaar: $(pwd)/$APP"
+echo "Done: $(pwd)/$APP"

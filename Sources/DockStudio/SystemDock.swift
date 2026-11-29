@@ -1,6 +1,6 @@
 import Foundation
 
-/// Verbergt het echte Dock (autohide met enorme vertraging) en zet het terug.
+/// Hides the real Dock (autohide with a huge delay) and restores it.
 enum SystemDock {
     private static let modifiedKey = "dockstudio.didModifyDock"
     private static let prevAutohideKey = "dockstudio.prevAutohide"

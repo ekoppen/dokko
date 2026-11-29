@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 import Security
 
-// MARK: Sleutelhanger
+// MARK: Keychain
 
 enum Keychain {
     private static let service = "dockstudio.homeassistant"
@@ -32,7 +32,7 @@ enum Keychain {
     }
 }
 
-// MARK: Modellen
+// MARK: Models
 
 enum HAThemeColor: String, Codable, CaseIterable, Identifiable {
     case accent, secondary, foreground, background
@@ -40,18 +40,18 @@ enum HAThemeColor: String, Codable, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .accent: return "Accent"
-        case .secondary: return "Tweede accent"
-        case .foreground: return "Voorgrond"
-        case .background: return "Achtergrond"
+        case .secondary: return "Secondary accent"
+        case .foreground: return "Foreground"
+        case .background: return "Background"
         }
     }
 }
 
 struct HADockEntity: Codable, Equatable, Identifiable {
-    var id: String          // entity_id, bijv. light.woonkamer
+    var id: String          // entity_id, e.g. light.living_room
     var name: String
-    var symbol: String? = nil   // eigen SF Symbol
-    var color: RGBA? = nil      // eigen "aan"-kleur
+    var symbol: String? = nil   // custom SF Symbol
+    var color: RGBA? = nil      // custom "on" color
     var domain: String { String(id.split(separator: ".").first ?? "") }
 }
 
@@ -65,7 +65,7 @@ enum HATile: String, Codable, CaseIterable {
     case rounded, circle, none
 }
 
-/// Uiterlijk van alle Home Assistant-iconen in de dock.
+/// Appearance of all Home Assistant icons in the dock.
 struct HAIconStyle: Codable, Equatable {
     var tile: HATile = .rounded
     var onColor = RGBA(1.0, 0.78, 0.24)
@@ -93,7 +93,7 @@ struct HAConfig: Codable, Equatable {
     var enabled = false
     var baseURL = "http://homeassistant.local:8123"
     var dockEntities: [HADockEntity] = []
-    var groupEntities: [HADockEntity]? = nil   // alleen in een groep gebruikt
+    var groupEntities: [HADockEntity]? = nil   // only used in a group
     var iconStyle: HAIconStyle? = nil
     var syncTheme = false
     var themeLights: [String] = []
@@ -107,10 +107,10 @@ enum HAError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .badURL: return "Ongeldige URL"
-        case .noToken: return "Geen token ingesteld"
+        case .badURL: return "Invalid URL"
+        case .noToken: return "No token set"
         case .http(let c):
-            return c == 401 ? "Token geweigerd (401)" : "Home Assistant antwoordde met code \(c)"
+            return c == 401 ? "Token rejected (401)" : "Home Assistant responded with code \(c)"
         }
     }
 }
@@ -136,7 +136,7 @@ enum HAIcon {
         NSColor(srgbRed: c.r, green: c.g, blue: c.b, alpha: c.a)
     }
 
-    /// Tekent het icoon van een HA-item: gekleurde tegel met symbool.
+    /// Draws the icon of an HA item: colored tile with a symbol.
     static func make(domain: String, on: Bool, symbol: String? = nil, color: RGBA? = nil) -> NSImage {
         let st = HAStore.shared.config.iconStyle ?? HAIconStyle()
         let name = (symbol?.isEmpty == false ? symbol! : Self.symbol(for: domain))
@@ -239,14 +239,14 @@ final class HAStore: ObservableObject {
         Keychain.set(t)
         cachedToken = t.isEmpty ? nil : t
         tokenSaved = cachedToken != nil
-        status = tokenSaved ? "Token opgeslagen." : "Token verwijderd."
+        status = tokenSaved ? "Token saved." : "Token removed."
     }
 
     func isOn(_ id: String) -> Bool {
         ["on", "open", "unlocked", "playing"].contains(states[id] ?? "")
     }
 
-    // MARK: Netwerk
+    // MARK: Network
 
     private func request(_ path: String, method: String = "GET", body: Data? = nil) async throws -> Data {
         let base = config.baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -276,13 +276,13 @@ final class HAStore: ObservableObject {
     }
 
     func testConnection() {
-        status = "Verbinden…"
+        status = "Connecting…"
         Task {
             do {
                 _ = try await request("api/")
-                setStatus("Verbonden met Home Assistant.")
+                setStatus("Connected to Home Assistant.")
             } catch {
-                setStatus("Mislukt: \(error.localizedDescription)")
+                setStatus("Failed: \(error.localizedDescription)")
             }
         }
     }
@@ -294,12 +294,12 @@ final class HAStore: ObservableObject {
     ]
 
     func fetchEntities() {
-        status = "Entiteiten ophalen…"
+        status = "Fetching entities…"
         Task {
             do {
                 let data = try await request("api/states")
                 guard let arr = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
-                    setStatus("Onverwacht antwoord van Home Assistant.")
+                    setStatus("Unexpected response from Home Assistant.")
                     return
                 }
                 var list: [HAEntity] = []
@@ -315,15 +315,15 @@ final class HAStore: ObservableObject {
                 let found = list
                 await MainActor.run {
                     self.available = found
-                    self.status = "\(found.count) entiteiten gevonden."
+                    self.status = "\(found.count) entities found."
                 }
             } catch {
-                setStatus("Mislukt: \(error.localizedDescription)")
+                setStatus("Failed: \(error.localizedDescription)")
             }
         }
     }
 
-    // MARK: Status ophalen voor dock-items
+    // MARK: Fetching state for dock items
 
     private func fetchState(_ id: String) async -> String? {
         guard let data = try? await request("api/states/\(id)"),
@@ -354,7 +354,7 @@ final class HAStore: ObservableObject {
         }
     }
 
-    /// Zet een entiteit klaar voor gebruik in een groep (zonder dat hij los in de dock komt).
+    /// Prepares an entity for use in a group (without adding it to the dock on its own).
     func addGroupEntity(_ e: HAEntity) {
         guard !config.dockEntities.contains(where: { $0.id == e.id }) else { return }
         var list = config.groupEntities ?? []
@@ -365,9 +365,9 @@ final class HAStore: ObservableObject {
         poll()
     }
 
-    // MARK: Acties
+    // MARK: Actions
 
-    /// Klik op een HA-item in de dock.
+    /// Click on an HA item in the dock.
     func activate(_ id: String) {
         let domain = String(id.split(separator: ".").first ?? "")
         let service: (String, String)
@@ -380,7 +380,7 @@ final class HAStore: ObservableObject {
         default: service = ("homeassistant", "toggle")
         }
 
-        // Meteen laten zien; de echte status volgt uit de volgende poll.
+        // Show it right away; the real state follows from the next poll.
         if ["on", "off"].contains(states[id] ?? "") {
             states[id] = states[id] == "on" ? "off" : "on"
             DockModel.shared.reload()
@@ -390,7 +390,7 @@ final class HAStore: ObservableObject {
             do {
                 try await callService(service.0, service.1, ["entity_id": id])
             } catch {
-                setStatus("Schakelen mislukt: \(error.localizedDescription)")
+                setStatus("Toggle failed: \(error.localizedDescription)")
             }
             try? await Task.sleep(nanoseconds: 800_000_000)
             if let st = await fetchState(id) {
@@ -402,7 +402,7 @@ final class HAStore: ObservableObject {
         }
     }
 
-    /// Zet de gekozen lampen op de themakleur en start de gekozen scène.
+    /// Sets the chosen lights to the theme color and starts the chosen scene.
     func applyTheme(_ theme: DockTheme, force: Bool = false) {
         guard force || (config.enabled && config.syncTheme), tokenSaved,
               !(config.themeLights.isEmpty && config.themeScene.isEmpty) else { return }
@@ -433,14 +433,14 @@ final class HAStore: ObservableObject {
                 if !scene.isEmpty {
                     try await callService("scene", "turn_on", ["entity_id": scene])
                 }
-                setStatus("Thema \"\(theme.name)\" naar Home Assistant gestuurd.")
+                setStatus("Theme \"\(theme.name)\" sent to Home Assistant.")
             } catch {
-                setStatus("Thema sturen mislukt: \(error.localizedDescription)")
+                setStatus("Sending theme failed: \(error.localizedDescription)")
             }
         }
     }
 
-    // MARK: Bindings voor de instellingen
+    // MARK: Bindings for settings
 
     func dockBinding(_ e: HAEntity) -> Binding<Bool> {
         Binding(

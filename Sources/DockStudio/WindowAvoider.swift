@@ -8,16 +8,16 @@ enum WindowMode: String, Codable, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .none: return "Geen (vensters mogen eroverheen)"
-        case .reserve: return "Ruimte vrijhouden"
-        case .smartHide: return "Slim verbergen"
+        case .none: return "None (windows may overlap)"
+        case .reserve: return "Keep space free"
+        case .smartHide: return "Smart hide"
         }
     }
 }
 
-/// Houdt vensters van andere apps in de gaten via de Toegankelijkheids-API.
-/// - reserve: vensters worden kleiner/omhoog geschoven zodat ze niet onder de dock vallen.
-/// - smartHide: meldt of een venster over de dock heen ligt.
+/// Watches other apps' windows via the Accessibility API.
+/// - reserve: windows are shrunk/moved up so they stay clear of the dock.
+/// - smartHide: reports whether a window overlaps the dock.
 final class WindowAvoider {
     static let shared = WindowAvoider()
 
@@ -41,7 +41,7 @@ final class WindowAvoider {
 
     func start() {
         guard timer == nil else { return }
-        // Bij een Space-wissel (bv. naar een app op volledig scherm) meteen controleren.
+        // Check right away on a Space switch (e.g. to a full-screen app).
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in self?.tick() }
@@ -50,7 +50,7 @@ final class WindowAvoider {
         }
     }
 
-    // MARK: Tick (hoofdthread)
+    // MARK: Tick (main thread)
 
     private func tick() {
         let store = ThemeStore.shared
@@ -62,7 +62,7 @@ final class WindowAvoider {
             controller.setFullScreenHidden(false)
             return
         }
-        // Volledig-scherm-detectie zonder Toegankelijkheid: een venster dat het hele scherm bedekt.
+        // Full-screen detection without Accessibility: a window covering the whole screen.
         let coverFull = NSScreen.screens.first.map { Self.fullScreenWindowCovers($0) } ?? false
         if !AXIsProcessTrusted() {
             controller.setFullScreenHidden(coverFull)
@@ -72,7 +72,7 @@ final class WindowAvoider {
             }
             return
         }
-        // Niet ingrijpen terwijl de gebruiker een venster sleept of vergroot.
+        // Don't interfere while the user drags or resizes a window.
         guard !busy, NSEvent.pressedMouseButtons & 1 == 0,
               let screen = NSScreen.screens.first else {
             controller.setFullScreenHidden(coverFull)
@@ -87,9 +87,9 @@ final class WindowAvoider {
         let W = screen.frame.width
 
         let dockTopAppKit = screen.frame.minY + CGFloat(t.bottomMargin) + barH
-        let limitY = H - (dockTopAppKit + 6)                 // AX-coördinaten (y omlaag)
+        let limitY = H - (dockTopAppKit + 6)                 // AX coordinates (y down)
         let menuTop = H - screen.visibleFrame.maxY
-        // Tegel-docks naast de hoofd-dock horen erbij.
+        // Tile docks next to the main dock count too.
         let sideL = TileStore.shared.sideWidth(.left, main: t)
         let sideR = TileStore.shared.sideWidth(.right, main: t)
         let extL = sideL > 0 ? sideL + TileStore.shared.gap(.left) : 0
@@ -129,9 +129,9 @@ final class WindowAvoider {
         }
     }
 
-    // MARK: Per app (achtergrondthread)
+    // MARK: Per app (background thread)
 
-    /// Geeft true terug als een venster van deze app over de dock heen ligt.
+    /// Returns true if a window of this app overlaps the dock.
     private func process(pid: pid_t, mode: WindowMode, limitY: CGFloat, menuTop: CGFloat,
                          barRect: CGRect, screenRect: CGRect) -> Bool {
         let app = AXUIElementCreateApplication(pid)
@@ -179,8 +179,8 @@ final class WindowAvoider {
         return overlapping
     }
 
-    /// True als een zichtbaar venster van een andere app het hele scherm bedekt (inclusief menubalk):
-    /// apps op volledig scherm, games en videospelers. Werkt zonder Toegankelijkheid.
+    /// True if a visible window of another app covers the whole screen (including the menu bar):
+    /// full-screen apps, games and video players. Works without Accessibility.
     private static func fullScreenWindowCovers(_ screen: NSScreen) -> Bool {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
                                                     kCGNullWindowID) as? [[String: Any]] else { return false }
@@ -197,7 +197,7 @@ final class WindowAvoider {
         return false
     }
 
-    /// Is het actieve venster van deze app in volledig scherm?
+    /// Is this app's focused window in full screen?
     private func focusedWindowIsFullScreen(pid: pid_t) -> Bool {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.15)
@@ -206,7 +206,7 @@ final class WindowAvoider {
         return bool(f as! AXUIElement, "AXFullScreen")
     }
 
-    // MARK: AX-hulpjes
+    // MARK: AX helpers
 
     private func copy(_ el: AXUIElement, _ name: String) -> CFTypeRef? {
         var r: CFTypeRef?

@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// Icoon voor Dokko in Cmd-Tab (getekend, geen bestand nodig).
+/// Icon for Dokko in Cmd-Tab (drawn, no file needed).
 enum AppIcon {
     static func make() -> NSImage {
         if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
@@ -36,13 +36,13 @@ enum AppIcon {
     }
 }
 
-/// Hulp voor het instellingenvenster.
+/// Helpers for the settings window.
 enum SettingsWindow {
     static func isSettings(_ w: NSWindow) -> Bool {
         w.title == "Dokko" && !(w is NSPanel)
     }
 
-    /// Past "vastpinnen" en gedrag bij wisselen van app toe op het instellingenvenster.
+    /// Applies "pin" and app-switch behavior to the settings window.
     static func apply() {
         let floating = UserDefaults.standard.bool(forKey: "dockstudio.settingsFloating")
         for w in NSApp.windows where isSettings(w) {
@@ -55,17 +55,17 @@ enum SettingsWindow {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.accessory)   // geen eigen icoon in het Dock
+        NSApp.setActivationPolicy(.accessory)   // no icon of its own in the Dock
         NSApp.applicationIconImage = AppIcon.make()
 
-        // Zolang het instellingenvenster open is, tonen we Dokko als gewone app
-        // (Cmd-Tab, activeren), zodat het venster niet zoekraakt bij het wisselen van app.
+        // While the settings window is open, Dokko acts as a regular app
+        // (Cmd-Tab, activation), so the window does not get lost when switching apps.
         let nc = NotificationCenter.default
         nc.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { n in
             guard let w = n.object as? NSWindow, SettingsWindow.isSettings(w) else { return }
             if NSApp.activationPolicy() != .regular {
                 NSApp.setActivationPolicy(.regular)
-                // Na het wisselen van beleid pas activeren, anders krijgt het venster geen toetsenbord.
+                // Activate only after switching policy, otherwise the window won't get keyboard focus.
                 DispatchQueue.main.async {
                     NSApp.applicationIconImage = AppIcon.make()
                     NSApp.activate(ignoringOtherApps: true)
@@ -91,7 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        // Altijd het echte Dock terugzetten bij afsluiten.
+        // Always restore the real Dock on quit.
         SystemDock.restore()
     }
 }
@@ -118,22 +118,22 @@ struct MenuContent: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Toggle("Mijn dock tonen", isOn: $store.dockEnabled)
-        Button("Instellingen…") {
+        Toggle("Show my dock", isOn: $store.dockEnabled)
+        Button("Settings…") {
             openWindow(id: "settings")
             NSApp.activate(ignoringOtherApps: true)
         }
-        Button(updater.availableVersion.map { "Installeer update \($0)…" } ?? "Zoek naar updates…") {
+        Button(updater.availableVersion.map { "Install update \($0)…" } ?? "Check for updates…") {
             Task {
                 if updater.availableVersion != nil { await updater.install() }
                 else { await updater.check() }
             }
         }
         Divider()
-        Button("Herstel echte Dock") {
+        Button("Restore real Dock") {
             DockWindowController.shared.restoreNow()
         }
-        Button("Stop Dokko") {
+        Button("Quit Dokko") {
             NSApp.terminate(nil)
         }
     }

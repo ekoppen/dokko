@@ -83,7 +83,7 @@ final class ThemeStore: ObservableObject {
     func duplicateSelected() {
         var copy = theme
         copy.id = UUID()
-        copy.name += " kopie"
+        copy.name += " copy"
         themes.append(copy)
         selectedID = copy.id
     }
@@ -99,7 +99,7 @@ final class ThemeStore: ObservableObject {
         selectedID = themes[0].id
     }
 
-    // MARK: Importeren / exporteren
+    // MARK: Import / export
 
     func exportSelected() {
         let panel = NSSavePanel()

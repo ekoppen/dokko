@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension RGBA {
-    /// "#rrggbb" of "#rrggbbaa"
+    /// "#rrggbb" or "#rrggbbaa"
     init(hex: String) {
         var h = hex.trimmingCharacters(in: .whitespacesAndNewlines)
         if h.hasPrefix("#") { h.removeFirst() }
@@ -23,7 +23,7 @@ extension RGBA {
     }
 }
 
-/// Kleurenpalet: de basis waar een thema van wordt afgeleid.
+/// Color palette: the basis a theme is derived from.
 struct Palette: Codable, Equatable {
     var background: String
     var surface: String
@@ -43,7 +43,7 @@ struct Palette: Codable, Equatable {
         self.secondary = secondary
     }
 
-    /// surface en secondary mogen in een bestand ontbreken.
+    /// surface and secondary may be missing from a file.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         background = try c.decode(String.self, forKey: .background)
@@ -105,16 +105,16 @@ enum DockStyle: String, Codable, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .glass: return "Glas"
-        case .solid: return "Solide"
+        case .glass: return "Glass"
+        case .solid: return "Solid"
         case .neon: return "Neon"
-        case .iconsOnly: return "Alleen iconen"
+        case .iconsOnly: return "Icons only"
         }
     }
 }
 
 extension DockTheme {
-    /// Bouwt een compleet dock-thema uit een palet en een stijl.
+    /// Builds a complete dock theme from a palette and a style.
     static func derived(name: String, palette p: Palette, style: DockStyle, id: UUID = UUID()) -> DockTheme {
         var t = DockTheme(id: id, name: name)
         t.palette = p

@@ -3,15 +3,15 @@ import SwiftUI
 import Combine
 import UniformTypeIdentifiers
 
-// MARK: Gegevens
+// MARK: Data
 
 enum GroupLayout: String, Codable, CaseIterable { case grid, list }
 enum GroupBackground: String, Codable, CaseIterable { case theme, glass, none }
 
-/// Opmaak van de inhoud van een groep.
+/// Layout of a group's contents.
 struct GroupStyle: Codable, Equatable {
     var layout: GroupLayout = .grid
-    var columns: Int = 0            // 0 = automatisch
+    var columns: Int = 0            // 0 = automatic
     var iconSize: Double = 56
     var showNames: Bool = true
     var background: GroupBackground = .theme
@@ -33,7 +33,7 @@ struct GroupStyle: Codable, Equatable {
 struct DockGroup: Codable, Identifiable, Equatable {
     var id = UUID()
     var name: String
-    var members: [String]   // app-paden of "ha:<entity_id>"
+    var members: [String]   // app paths or "ha:<entity_id>"
     var style = GroupStyle()
 
     enum CodingKeys: String, CodingKey { case id, name, members, style }
@@ -48,19 +48,19 @@ struct DockGroup: Codable, Identifiable, Equatable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = (try? c.decode(UUID.self, forKey: .id)) ?? UUID()
-        name = (try? c.decode(String.self, forKey: .name)) ?? "Groep"
+        name = (try? c.decode(String.self, forKey: .name)) ?? "Group"
         members = (try? c.decode([String].self, forKey: .members)) ?? []
         style = (try? c.decode(GroupStyle.self, forKey: .style)) ?? GroupStyle()
     }
 }
 
-/// Eigen indeling van Dokko: groepen en welke apps getoond worden (los van het echte Dock).
+/// Dokko's own layout: groups and which apps are shown (separate from the real Dock).
 final class DockPrefs: ObservableObject {
     static let shared = DockPrefs()
 
     @Published var groups: [DockGroup] { didSet { save() } }
-    @Published var hidden: [String] { didSet { save() } }   // vastgepinde apps die Dokko verbergt
-    @Published var extra: [String] { didSet { save() } }    // extra vastgezette apps
+    @Published var hidden: [String] { didSet { save() } }   // pinned apps that Dokko hides
+    @Published var extra: [String] { didSet { save() } }    // extra pinned apps
 
     private let key = "dockstudio.dockprefs"
     private struct Blob: Codable {
@@ -91,7 +91,7 @@ final class DockPrefs: ObservableObject {
 
     @discardableResult
     func newGroup(with path: String?) -> UUID {
-        var g = DockGroup(name: "Groep \(groups.count + 1)", members: [])
+        var g = DockGroup(name: "Group \(groups.count + 1)", members: [])
         if let path {
             removeFromAllGroups(path)
             g.members = [path]
@@ -111,7 +111,7 @@ final class DockPrefs: ObservableObject {
         groups[i].members.removeAll { $0 == path }
     }
 
-    /// Zet `path` voor `target` in de groep (ook vanuit een andere groep of de dock).
+    /// Puts `path` before `target` in the group (also from another group or the dock).
     func place(_ path: String, before target: String, in id: UUID) {
         guard path != target else { return }
         removeFromAllGroups(path)
@@ -141,7 +141,7 @@ final class DockPrefs: ObservableObject {
         for i in groups.indices { groups[i].members.removeAll { $0 == path } }
     }
 
-    // Vastzetten / verwijderen uit de dock (alleen binnen Dokko)
+    // Pin / remove from the dock (inside Dokko only)
 
     func isInDock(_ path: String) -> Bool {
         if extra.contains(path) { return true }
@@ -166,9 +166,9 @@ final class DockPrefs: ObservableObject {
         guard let g = groups.first(where: { $0.id == id }) else { return }
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "Hernoem groep"
-        alert.addButton(withTitle: "Bewaar")
-        alert.addButton(withTitle: "Annuleer")
+        alert.messageText = "Rename group"
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
         field.stringValue = g.name
         alert.accessoryView = field
@@ -179,10 +179,10 @@ final class DockPrefs: ObservableObject {
     }
 }
 
-// MARK: Groepsicoon
+// MARK: Group icon
 
 enum GroupIcon {
-    /// Tekent een icoon met de eerste vier apps van de groep in een raster.
+    /// Draws an icon with the first four apps of the group in a grid.
     static func make(members: [NSImage]) -> NSImage {
         let s: CGFloat = 256
         return NSImage(size: NSSize(width: s, height: s), flipped: false) { rect in
@@ -206,7 +206,7 @@ enum GroupIcon {
     }
 }
 
-// MARK: Rechtermuisknop-menu
+// MARK: Context menu
 
 struct ItemContextMenu: View {
     let item: DockItem
@@ -221,51 +221,51 @@ struct ItemContextMenu: View {
 
     @ViewBuilder
     private var groupMenu: some View {
-        Menu("Voeg toe aan groep") {
+        Menu("Add to group") {
             ForEach(prefs.groups) { g in
                 Button(g.name) { prefs.add(item.id, to: g.id) }
             }
             if !prefs.groups.isEmpty { Divider() }
-            Button("Nieuwe groep") { prefs.newGroup(with: item.id) }
+            Button("New group") { prefs.newGroup(with: item.id) }
         }
         if let gid = inGroup {
-            Button("Haal uit groep") { prefs.remove(item.id, from: gid) }
+            Button("Remove from group") { prefs.remove(item.id, from: gid) }
         }
     }
 
     var body: some View {
         if let gid = item.groupID {
-            Button("Hernoem groep…") { prefs.promptRename(gid) }
-            Button("Verwijder groep") { prefs.delete(gid) }
+            Button("Rename group…") { prefs.promptRename(gid) }
+            Button("Delete group") { prefs.delete(gid) }
         } else if item.haEntity != nil {
-            Button("Schakel om") { DockModel.shared.open(item) }
+            Button("Toggle") { DockModel.shared.open(item) }
             Divider()
             groupMenu
         } else if item.isTrash {
             Button("Open") { DockModel.shared.open(item) }
         } else {
-            Button(item.isRunning ? "Toon" : "Open") { DockModel.shared.open(item) }
-            Button("Toon in Finder") {
+            Button(item.isRunning ? "Show" : "Open") { DockModel.shared.open(item) }
+            Button("Show in Finder") {
                 NSWorkspace.shared.activateFileViewerSelecting([item.url])
             }
             if item.isRunning, let app = runningApp {
                 Divider()
-                Button("Verberg") { app.hide() }
-                Button("Stop") { app.terminate() }
-                Button("Forceer stop") { app.forceTerminate() }
+                Button("Hide") { app.hide() }
+                Button("Quit") { app.terminate() }
+                Button("Force quit") { app.forceTerminate() }
             }
             Divider()
             groupMenu
             if prefs.isInDock(item.id) {
-                Button("Verwijder uit dock") { prefs.unpin(item.id) }
+                Button("Remove from dock") { prefs.unpin(item.id) }
             } else {
-                Button("Houd in dock") { prefs.pin(item.id) }
+                Button("Keep in dock") { prefs.pin(item.id) }
             }
         }
     }
 }
 
-// MARK: Groep-venster
+// MARK: Group window
 
 final class PopupPanel: NSPanel {
     override var canBecomeKey: Bool { false }
@@ -348,7 +348,7 @@ struct GroupPopupView: View {
     static let pad: CGFloat = 16
     static let titleHeight: CGFloat = 26
 
-    /// Actuele groep uit het model, zodat het venster meebeweegt na het verslepen.
+    /// Current group from the model, so the window follows after dragging.
     private var group: DockItem {
         model.items.first(where: { $0.groupID == initial.groupID }) ?? initial
     }
@@ -492,10 +492,10 @@ struct GroupCell: View {
     }
 }
 
-// MARK: Slepen
+// MARK: Dragging
 
 enum DockDrop {
-    /// Zet een gesleept item voor een ander item in dezelfde groep.
+    /// Puts a dragged item before another item in the same group.
     static func place(_ providers: [NSItemProvider], before target: String, in gid: UUID) -> Bool {
         var accepted = false
         for p in providers where p.canLoadObject(ofClass: NSString.self) {
@@ -509,7 +509,7 @@ enum DockDrop {
         return accepted
     }
 
-    /// Verwerkt gesleepte items (uit de dock zelf of .app-bestanden uit Finder) op een groep.
+    /// Handles items dropped on a group (from the dock itself or .app files from Finder).
     static func handle(_ providers: [NSItemProvider], into gid: UUID) -> Bool {
         var accepted = false
         for p in providers {

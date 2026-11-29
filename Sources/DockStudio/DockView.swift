@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import AppKit
 
-/// Blur-achtergrond (zoals het echte Dock).
+/// Blur background (like the real Dock).
 struct VisualEffectBlur: NSViewRepresentable {
     func makeNSView(context: Context) -> NSVisualEffectView {
         let v = NSVisualEffectView()
@@ -14,13 +14,13 @@ struct VisualEffectBlur: NSViewRepresentable {
     func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
 }
 
-// MARK: Muis-tracking
+// MARK: Mouse tracking
 
-/// Positie van de muis binnen het dock-venster (nil = buiten).
+/// Mouse position inside the dock window (nil = outside).
 final class DockHover: ObservableObject {
     static let shared = DockHover()
     @Published var mouse: CGPoint?
-    /// Horizontale scrollstand van de dock bij een vaste breedte.
+    /// Horizontal scroll offset of the dock when it has a fixed width.
     @Published var scroll: CGFloat = 0
 }
 
@@ -68,40 +68,40 @@ struct MouseTracker: NSViewRepresentable {
 enum DockLayout {
     static let dotArea: CGFloat = 8
 
-    /// Hoogte van alleen de dock-balk (zonder ruimte voor vergroting/schaduw).
+    /// Height of the dock bar alone (without room for magnification/shadow).
     static func barHeight(_ t: DockTheme) -> CGFloat {
         CGFloat(t.iconSize) + dotArea + CGFloat(t.paddingTop + t.paddingBottom)
     }
 
-    /// Breedte van de balk zonder vergroting.
+    /// Width of the bar without magnification.
     static func barWidth(_ t: DockTheme, count: Int) -> CGFloat {
         barWidth(t, scales: [CGFloat](repeating: 1, count: max(count, 1)))
     }
 
-    /// Vaste breedte van de balk, of nil als de breedte de inhoud volgt.
+    /// Fixed width of the bar, or nil if the width follows the content.
     static func fixedWidth(_ t: DockTheme) -> CGFloat? {
         t.fixedWidth >= 100 ? CGFloat(t.fixedWidth) : nil
     }
 
-    /// Breedte van alleen de iconen en tussenruimtes (zonder opvulling).
+    /// Width of just the icons and gaps (without padding).
     static func contentWidth(_ t: DockTheme, scales: [CGFloat]) -> CGFloat {
         let icon = CGFloat(t.iconSize)
         return scales.reduce(0) { $0 + icon * $1 } + max(CGFloat(scales.count) - 1, 0) * CGFloat(t.spacing)
     }
 
-    /// Zichtbare breedte voor iconen bij een vaste breedte.
+    /// Visible width for icons when the width is fixed.
     static func viewport(_ t: DockTheme) -> CGFloat? {
         fixedWidth(t).map { max($0 - CGFloat(t.paddingLeft + t.paddingRight), 1) }
     }
 
-    /// Hoever de inhoud maximaal kan scrollen.
+    /// How far the content can scroll at most.
     static func maxScroll(_ t: DockTheme, count: Int) -> CGFloat {
         guard let vp = viewport(t) else { return 0 }
         let rest = [CGFloat](repeating: 1, count: max(count, 1))
         return max(0, contentWidth(t, scales: rest) - vp)
     }
 
-    /// x van het eerste icoon (linkerrand) in venstercoördinaten, rekening houdend met scrollen.
+    /// x of the first icon (left edge) in window coordinates, taking scrolling into account.
     static func contentStart(_ t: DockTheme, scales: [CGFloat], panelWidth W: CGFloat, scroll: CGFloat) -> CGFloat {
         if let f = fixedWidth(t), let vp = viewport(t) {
             let left = (W - f) / 2 + CGFloat(t.paddingLeft)
@@ -113,7 +113,7 @@ enum DockLayout {
         return (W - barWidth(t, scales: scales)) / 2 + CGFloat(t.paddingLeft)
     }
 
-    /// Breedte van de balk bij gegeven icoon-schalen.
+    /// Width of the bar for the given icon scales.
     static func barWidth(_ t: DockTheme, scales: [CGFloat]) -> CGFloat {
         if let f = fixedWidth(t) { return f }
         let icon = CGFloat(t.iconSize)
@@ -123,12 +123,12 @@ enum DockLayout {
             + CGFloat(t.paddingLeft + t.paddingRight)
     }
 
-    /// Hoogte die een icoon boven de balk uit kan steken (vergroting).
+    /// How far an icon can stick out above the bar (magnification).
     static func overshoot(_ t: DockTheme) -> CGFloat {
         CGFloat(t.iconSize) * CGFloat(max(t.magnification - 1, 0))
     }
 
-    /// Grootte van het hele dock-venster (incl. ruimte voor vergroting, stuiteren, labels en schaduw).
+    /// Size of the whole dock window (incl. room for magnification, bouncing, labels and shadow).
     static func panelSize(theme t: DockTheme, count: Int) -> CGSize {
         let n = CGFloat(max(count, 1))
         let icon = CGFloat(t.iconSize)
@@ -142,7 +142,7 @@ enum DockLayout {
         return CGSize(width: width, height: height)
     }
 
-    /// Midden-x van elk icoon (balk staat gecentreerd in het venster).
+    /// Center x of each icon (the bar is centered in the window).
     static func centers(_ t: DockTheme, scales: [CGFloat], panelWidth: CGFloat, scroll: CGFloat = 0) -> [CGFloat] {
         let icon = CGFloat(t.iconSize)
         var x = contentStart(t, scales: scales, panelWidth: panelWidth, scroll: scroll)
@@ -157,11 +157,11 @@ enum DockLayout {
 
     struct HoverResult {
         var scales: [CGFloat]
-        var weights: [CGFloat]   // 0...1: hoe dicht de muis bij elk icoon is
-        var active: Bool         // muis bevindt zich boven de dock
+        var weights: [CGFloat]   // 0...1: how close the mouse is to each icon
+        var active: Bool         // mouse is over the dock
     }
 
-    /// Schaal en gewicht per icoon op basis van de muispositie (zachte klokvorm, zoals het echte Dock).
+    /// Scale and weight per icon based on the mouse position (soft bell curve, like the real Dock).
     static func hover(theme t: DockTheme, count n: Int, panelWidth W: CGFloat, mouse: CGPoint?, scroll: CGFloat = 0) -> HoverResult {
         var s = [CGFloat](repeating: 1, count: n)
         var w = [CGFloat](repeating: 0, count: n)
@@ -179,7 +179,7 @@ enum DockLayout {
         let right = (W + baseW) / 2 + margin
         guard m.y <= top, m.x >= left, m.x <= right else { return inactive }
 
-        // Een paar iteraties: de balk wordt breder, dus de iconen schuiven op.
+        // A few iterations: the bar gets wider, so the icons shift.
         for _ in 0..<3 {
             let cs = centers(t, scales: s, panelWidth: W, scroll: scroll)
             w = cs.map { c in
@@ -191,7 +191,7 @@ enum DockLayout {
         return HoverResult(scales: s, weights: w, active: true)
     }
 
-    /// Welk icoon staat onder de muis (voor het label)?
+    /// Which icon is under the mouse (for the label)?
     static func hoveredIndex(theme t: DockTheme, scales: [CGFloat], panelWidth: CGFloat, mouse: CGPoint?, scroll: CGFloat = 0) -> Int? {
         guard let m = mouse, !scales.isEmpty else { return nil }
         let icon = CGFloat(t.iconSize)
@@ -278,7 +278,7 @@ struct DockIconView: View {
         }
     }
 
-    /// 0 = andere iconen niet gedimd, 1 = volledig gedimd
+    /// 0 = other icons not dimmed, 1 = fully dimmed
     private var dimFactor: CGFloat {
         guard theme.dimOthers, dimActive else { return 0 }
         return CGFloat(theme.dimAmount) * (1 - weight)
@@ -416,7 +416,7 @@ struct DockView: View {
 
             if let vp = DockLayout.viewport(t),
                DockLayout.contentWidth(t, scales: scales) > vp {
-                // Vaste breedte: de iconen scrollen binnen de balk; alleen horizontaal afgesneden.
+                // Fixed width: icons scroll inside the bar; clipped horizontally only.
                 ZStack(alignment: .bottom) { row }
                     .frame(width: size.width,
                            height: size.height - max(CGFloat(t.bottomMargin), 0),

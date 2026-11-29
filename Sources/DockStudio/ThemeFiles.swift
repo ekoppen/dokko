@@ -1,8 +1,8 @@
 import SwiftUI
 import AppKit
 
-/// Thema-bestand in ~/.config/dockstudio/themes
-/// Of een volledig dock-thema ("dock"), of een palet met een stijl.
+/// Theme file in ~/.config/dockstudio/themes
+/// Either a full dock theme ("dock") or a palette with a style.
 struct ThemeFile: Codable {
     var name: String?
     var style: DockStyle?
@@ -23,15 +23,15 @@ extension ThemeStore {
         selectedID = t.id
     }
 
-    /// Maakt de map aan (met een voorbeeldbestand) en opent die in Finder.
+    /// Creates the folder (with an example file) and opens it in Finder.
     func openThemesFolder() {
         let fm = FileManager.default
         try? fm.createDirectory(at: Self.themesFolder, withIntermediateDirectories: true)
-        let example = Self.themesFolder.appendingPathComponent("voorbeeld-gruvbox.json")
+        let example = Self.themesFolder.appendingPathComponent("example-gruvbox.json")
         if !fm.fileExists(atPath: example.path) {
             let text = """
             {
-              "name": "Voorbeeld Gruvbox",
+              "name": "Example Gruvbox",
               "style": "neon",
               "palette": {
                 "background": "#282828",
@@ -61,14 +61,14 @@ extension ThemeStore {
             let file = ThemeFile(name: t.name, style: nil, palette: nil, dock: t)
             if let data = try? enc.encode(file), (try? data.write(to: url)) != nil { count += 1 }
         }
-        status = "\(count) thema's opgeslagen in ~/.config/dockstudio/themes"
+        status = "\(count) themes saved to ~/.config/dockstudio/themes"
     }
 
     func loadFromFolder() {
         let fm = FileManager.default
         guard let urls = try? fm.contentsOfDirectory(at: Self.themesFolder,
                                                      includingPropertiesForKeys: nil) else {
-            status = "De map bestaat nog niet. Klik op 'Open map'."
+            status = "The folder doesn't exist yet. Click 'Open folder'."
             return
         }
         let dec = JSONDecoder()
@@ -89,7 +89,7 @@ extension ThemeStore {
                     theme = DockTheme.derived(name: name, palette: p, style: f.style ?? .glass)
                 } else if String(data: data, encoding: .utf8)?.contains("\"colorA\"") == true,
                           var d = try? dec.decode(DockTheme.self, from: data) {
-                    // Een los geëxporteerd dock-thema
+                    // A single exported dock theme
                     d.name = name
                     theme = d
                 }
@@ -105,10 +105,10 @@ extension ThemeStore {
             }
             loaded += 1
         }
-        status = "\(loaded) geladen" + (skipped > 0 ? ", \(skipped) overgeslagen" : "")
+        status = "\(loaded) loaded" + (skipped > 0 ? ", \(skipped) skipped" : "")
     }
 
-    /// Maakt of vernieuwt het thema "Wallpaper (auto)" en selecteert het.
+    /// Creates or refreshes the "Wallpaper (auto)" theme and selects it.
     func applyWallpaperTheme(_ p: Palette, wallpaper: URL?) {
         let name = "Wallpaper (auto)"
         var t = DockTheme.derived(name: name, palette: p, style: followStyle)
@@ -119,8 +119,8 @@ extension ThemeStore {
             themes.append(t)
         }
         let changed = selectedID != t.id
-        selectedID = t.id                       // start de hooks als de selectie wisselt
+        selectedID = t.id                       // runs the hooks when the selection changes
         if !changed { HookRunner.run(theme: t, wallpaper: wallpaper) }
-        status = "Wallpaper-thema bijgewerkt"
+        status = "Wallpaper theme updated"
     }
 }

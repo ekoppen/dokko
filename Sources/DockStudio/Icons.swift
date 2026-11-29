@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-// MARK: SVG-pad naar SwiftUI-pad (voor Material Design Icons)
+// MARK: SVG path to SwiftUI path (for Material Design Icons)
 
 enum SVGPath {
     private struct Reader {
@@ -47,7 +47,7 @@ enum SVGPath {
             return v
         }
 
-        /// Vlaggen in een boog-commando zijn één teken en kunnen aan elkaar geplakt staan ("011").
+        /// Flags in an arc command are a single character and may be packed together ("011").
         mutating func flag() -> Bool? {
             skipSeparators()
             guard i < c.count, c[i] == "0" || c[i] == "1" else { return nil }
@@ -61,8 +61,8 @@ enum SVGPath {
         var path = Path()
         var cur = CGPoint.zero
         var start = CGPoint.zero
-        var lastC: CGPoint?     // laatste kubische controlepunt (voor S)
-        var lastQ: CGPoint?     // laatste kwadratische controlepunt (voor T)
+        var lastC: CGPoint?     // last cubic control point (for S)
+        var lastQ: CGPoint?     // last quadratic control point (for T)
         var cmd: Character = " "
 
         func pt(_ x: Double, _ y: Double, _ rel: Bool) -> CGPoint {
@@ -94,7 +94,7 @@ enum SVGPath {
                 path.move(to: p)
                 cur = p
                 start = p
-                cmd = rel ? "l" : "L"      // volgende paren zijn lijnen
+                cmd = rel ? "l" : "L"      // following pairs are lines
                 lastC = nil; lastQ = nil
             case "L":
                 guard let x = r.number(), let y = r.number() else { return path }
@@ -156,7 +156,7 @@ enum SVGPath {
         return path
     }
 
-    /// Zet een SVG-boog (eindpunt-notatie) om in kubische bézierstukken.
+    /// Converts an SVG arc (endpoint notation) into cubic Bézier segments.
     private static func addArc(_ path: inout Path, from p0: CGPoint, to p1: CGPoint,
                                rx rx0: Double, ry ry0: Double, rotation: Double, large: Bool, sweep: Bool) {
         var rx = abs(rx0), ry = abs(ry0)
@@ -210,7 +210,7 @@ enum SVGPath {
     }
 }
 
-/// Een MDI-icoon (24x24-raster) schaalbaar in elk kader.
+/// An MDI icon (24x24 grid) scaled to any frame.
 struct MDIShape: Shape {
     let glyph: Path
     func path(in rect: CGRect) -> Path {
@@ -221,9 +221,9 @@ struct MDIShape: Shape {
     }
 }
 
-// MARK: Material Design Icons (zoals Home Assistant: "mdi:printer-3d")
+// MARK: Material Design Icons (like Home Assistant: "mdi:printer-3d")
 
-/// Haalt de icoonlijst en losse iconen op bij het eerste gebruik en bewaart ze op schijf.
+/// Fetches the icon list and individual icons on first use and caches them on disk.
 final class MDIStore: ObservableObject {
     static let shared = MDIStore()
 
@@ -288,7 +288,7 @@ final class MDIStore: ObservableObject {
         }
     }
 
-    /// Zoekt op naam, alias en label. Kortere namen eerst.
+    /// Searches by name, alias and tag. Shorter names first.
     func search(_ query: String, limit: Int = 60) -> [String] {
         let words = query.lowercased().split(separator: " ").map(String.init)
         guard !words.isEmpty else { return [] }
@@ -299,7 +299,7 @@ final class MDIStore: ObservableObject {
         return Array(hits.sorted { ($0.count, $0) < ($1.count, $1) }.prefix(limit))
     }
 
-    /// Zorgt dat het pad van dit icoon beschikbaar komt (uit de cache of van het net).
+    /// Makes this icon's path available (from the cache or the network).
     func ensure(_ name: String) {
         guard paths[name] == nil, !requested.contains(name), !name.isEmpty,
               name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" }) else { return }
@@ -340,7 +340,7 @@ struct MDIGlyph: View {
     }
 }
 
-/// Eén weergave voor SF Symbols ("lightbulb.fill") en Material Design Icons ("mdi:printer-3d").
+/// One view for SF Symbols ("lightbulb.fill") and Material Design Icons ("mdi:printer-3d").
 struct TileGlyph: View {
     let name: String
     let size: CGFloat
@@ -357,10 +357,10 @@ struct TileGlyph: View {
     }
 }
 
-// MARK: SF Symbols-catalogus
+// MARK: SF Symbols catalog
 
 enum SFSymbolCatalog {
-    /// Alle namen die macOS kent, uit het systeembestand. Zonder dat bestand blijft een kleinere lijst over.
+    /// All names macOS knows, from the system file. Without that file, a smaller list remains.
     static let all: [String] = {
         let candidates = [
             "/System/Library/CoreServices/CoreGlyphs.bundle/Contents/Resources/name_availability.plist",
@@ -400,7 +400,7 @@ enum SFSymbolCatalog {
     }
 }
 
-// MARK: Icoonkiezer
+// MARK: Icon picker
 
 struct IconPickerView: View {
     let current: String
@@ -429,21 +429,21 @@ struct IconPickerView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
 
-            TextField(source == 0 ? "Zoek, bijv. printer of battery" : "Zoek, bijv. printer-3d of vpn",
+            TextField(source == 0 ? "Search, e.g. printer or battery" : "Search, e.g. printer-3d or vpn",
                       text: $query)
                 .textFieldStyle(.roundedBorder)
 
             if source == 1 && mdi.names.isEmpty {
-                Text(mdi.loadingIndex ? "Iconenlijst laden…"
-                                      : "Kon de lijst niet ophalen. Controleer de internetverbinding.")
+                Text(mdi.loadingIndex ? "Loading icon list…"
+                                      : "Couldn't fetch the list. Check your internet connection.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else if source == 1 && query.isEmpty {
-                Text("Typ om te zoeken in \(mdi.names.count) iconen. Dezelfde namen als in Home Assistant.")
+                Text("Type to search \(mdi.names.count) icons. Same names as in Home Assistant.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else if results.isEmpty {
-                Text("Geen resultaten.").font(.caption).foregroundStyle(.secondary)
+                Text("No results.").font(.caption).foregroundStyle(.secondary)
             }
 
             ScrollView {

@@ -10,12 +10,12 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .dock: return "Dock"
-        case .icons: return "Iconen"
-        case .groups: return "Groepen"
-        case .tiles: return "Tegels"
-        case .behavior: return "Gedrag"
-        case .themes: return "Thema's"
-        case .connections: return "Koppelingen"
+        case .icons: return "Icons"
+        case .groups: return "Groups"
+        case .tiles: return "Tiles"
+        case .behavior: return "Behavior"
+        case .themes: return "Themes"
+        case .connections: return "Integrations"
         }
     }
 
@@ -68,12 +68,12 @@ struct SettingsView: View {
         .frame(minWidth: 780, minHeight: 720)
     }
 
-    // MARK: Thema-lijst
+    // MARK: Theme list
 
     private var sidebar: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Thema's")
+                Text("Themes")
                     .font(.headline)
                 Spacer()
                 Text("\(store.themes.count)")
@@ -96,34 +96,34 @@ struct SettingsView: View {
                 Button { store.duplicateSelected() } label: {
                     Image(systemName: "plus.square.on.square")
                 }
-                .help("Dupliceer het geselecteerde thema")
+                .help("Duplicate the selected theme")
 
                 Button { store.deleteSelected() } label: {
                     Image(systemName: "trash")
                 }
                 .disabled(store.themes.count <= 1)
-                .help("Verwijder het geselecteerde thema")
+                .help("Delete the selected theme")
 
                 Spacer()
 
                 Menu {
-                    Button("Exporteer thema…") { store.exportSelected() }
-                    Button("Importeer thema…") { store.importTheme() }
+                    Button("Export theme…") { store.exportSelected() }
+                    Button("Import theme…") { store.importTheme() }
                     Divider()
-                    Button("Herstel standaardthema's") { store.resetToPresets() }
+                    Button("Restore default themes") { store.resetToPresets() }
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
-                .help("Importeren, exporteren en herstellen")
+                .help("Import, export and restore")
             }
             .buttonStyle(.borderless)
             .padding(10)
         }
     }
 
-    // MARK: Rechterkant: kopbalk, tabbladen, inhoud
+    // MARK: Right side: header, tabs, content
 
     private var detail: some View {
         VStack(spacing: 0) {
@@ -139,10 +139,10 @@ struct SettingsView: View {
     private var topBar: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                TextField("Naam", text: store.binding(\.name))
+                TextField("Name", text: store.binding(\.name))
                     .textFieldStyle(.plain)
                     .font(.title2.weight(.semibold))
-                Text("Je bewerkt het actieve thema. Wijzigingen zijn direct zichtbaar.")
+                Text("You're editing the active theme. Changes show up immediately.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -153,16 +153,16 @@ struct SettingsView: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: floating ? "pin.fill" : "pin")
-                    if floating { Text("Vastgepind").font(.caption) }
+                    if floating { Text("Pinned").font(.caption) }
                 }
                 .foregroundColor(floating ? .accentColor : .secondary)
             }
             .buttonStyle(.borderless)
-            .help("Houd dit venster bovenop andere apps")
+            .help("Keep this window above other apps")
             VStack(alignment: .trailing, spacing: 2) {
-                Toggle("Mijn dock tonen", isOn: $store.dockEnabled)
+                Toggle("Show my dock", isOn: $store.dockEnabled)
                     .toggleStyle(.switch)
-                Text("Verbergt het echte Dock")
+                Text("Hides the real Dock")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -213,166 +213,166 @@ struct SettingsView: View {
     @ViewBuilder
     private var dockTab: some View {
         Section {
-            slider("Verticaal (afstand tot onderrand)", store.binding(\.bottomMargin), -150...300)
-            slider("Horizontaal (0 = midden)", store.binding(\.offsetX), -1000...1000)
-            note("Een negatieve waarde laat de dock deels onder de schermrand zakken. In de vakjes kun je ook een exacte waarde typen, buiten het bereik van de schuif.")
+            slider("Vertical (distance to bottom edge)", store.binding(\.bottomMargin), -150...300)
+            slider("Horizontal (0 = center)", store.binding(\.offsetX), -1000...1000)
+            note("A negative value lets the dock sink partly below the screen edge. You can also type an exact value in the boxes, even outside the slider range.")
         } header: {
-            sectionHeader("Positie", "arrow.up.and.down.and.arrow.left.and.right")
+            sectionHeader("Position", "arrow.up.and.down.and.arrow.left.and.right")
         }
 
         Section {
-            Toggle("Vaste breedte", isOn: Binding(
+            Toggle("Fixed width", isOn: Binding(
                 get: { store.theme.fixedWidth > 0 },
                 set: { on in store.binding(\.fixedWidth).wrappedValue = on ? 700 : 0 }
             ))
             if store.theme.fixedWidth > 0 {
-                slider("Breedte", store.binding(\.fixedWidth), 200...3000)
-                note("Past alles niet in deze breedte, dan scroll je horizontaal over de dock met twee vingers of het muiswiel.")
+                slider("Width", store.binding(\.fixedWidth), 200...3000)
+                note("If everything doesn't fit, scroll the dock horizontally with two fingers or the mouse wheel.")
             }
         } header: {
-            sectionHeader("Breedte", "arrow.left.and.right")
+            sectionHeader("Width", "arrow.left.and.right")
         }
 
         Section {
-            Toggle("Dock-achtergrond tonen", isOn: store.binding(\.showBackground))
-            note("Uit = alleen de iconen, zonder balk, rand en schaduw.")
+            Toggle("Show dock background", isOn: store.binding(\.showBackground))
+            note("Off = icons only, without bar, border and shadow.")
         } header: {
-            sectionHeader("Achtergrond", "rectangle.dashed")
+            sectionHeader("Background", "rectangle.dashed")
         }
 
         Section {
-            Picker("Vorm", selection: store.binding(\.shape)) {
+            Picker("Shape", selection: store.binding(\.shape)) {
                 ForEach(DockShape.allCases) { Text($0.label).tag($0) }
             }
-            slider("Hoekradius", store.binding(\.cornerRadius), 0...50)
+            slider("Corner radius", store.binding(\.cornerRadius), 0...50)
         } header: {
-            sectionHeader("Vorm", "square.on.circle")
+            sectionHeader("Shape", "square.on.circle")
         }
         .disabled(!store.theme.showBackground)
 
         Section {
-            ColorPicker("Kleur", selection: store.colorBinding(\.colorA), supportsOpacity: true)
-            Toggle("Kleurverloop", isOn: store.binding(\.useGradient))
+            ColorPicker("Color", selection: store.colorBinding(\.colorA), supportsOpacity: true)
+            Toggle("Gradient", isOn: store.binding(\.useGradient))
             if store.theme.useGradient {
-                ColorPicker("Tweede kleur", selection: store.colorBinding(\.colorB), supportsOpacity: true)
+                ColorPicker("Second color", selection: store.colorBinding(\.colorB), supportsOpacity: true)
             }
-            Toggle("Doorzichtige blur (glas)", isOn: store.binding(\.useBlur))
+            Toggle("Translucent blur (glass)", isOn: store.binding(\.useBlur))
         } header: {
-            sectionHeader("Kleur", "paintbrush")
+            sectionHeader("Color", "paintbrush")
         }
         .disabled(!store.theme.showBackground)
 
         Section {
-            ColorPicker("Randkleur", selection: store.colorBinding(\.borderColor), supportsOpacity: true)
-            slider("Randdikte", store.binding(\.borderWidth), 0...8, decimals: 1)
-            slider("Schaduw", store.binding(\.shadowRadius), 0...40)
+            ColorPicker("Border color", selection: store.colorBinding(\.borderColor), supportsOpacity: true)
+            slider("Border width", store.binding(\.borderWidth), 0...8, decimals: 1)
+            slider("Shadow", store.binding(\.shadowRadius), 0...40)
         } header: {
-            sectionHeader("Rand en schaduw", "square.dashed")
+            sectionHeader("Border and shadow", "square.dashed")
         }
         .disabled(!store.theme.showBackground)
     }
 
-    // MARK: Tab: Iconen
+    // MARK: Tab: Icons
 
     @ViewBuilder
     private var iconsTab: some View {
         Section {
-            slider("Icoongrootte", store.binding(\.iconSize), 24...96)
-            slider("Ruimte tussen iconen", store.binding(\.spacing), 0...30)
+            slider("Icon size", store.binding(\.iconSize), 24...96)
+            slider("Space between icons", store.binding(\.spacing), 0...30)
         } header: {
-            sectionHeader("Maten", "arrow.up.left.and.arrow.down.right")
+            sectionHeader("Sizes", "arrow.up.left.and.arrow.down.right")
         }
 
         Section {
-            slider("Boven", store.binding(\.paddingTop), 0...40)
-            slider("Onder", store.binding(\.paddingBottom), 0...40)
-            slider("Links", store.binding(\.paddingLeft), 0...60)
-            slider("Rechts", store.binding(\.paddingRight), 0...60)
+            slider("Top", store.binding(\.paddingTop), 0...40)
+            slider("Bottom", store.binding(\.paddingBottom), 0...40)
+            slider("Left", store.binding(\.paddingLeft), 0...60)
+            slider("Right", store.binding(\.paddingRight), 0...60)
         } header: {
-            sectionHeader("Marges binnen de dock", "rectangle.inset.filled")
+            sectionHeader("Padding inside the dock", "rectangle.inset.filled")
         }
 
         Section {
-            Picker("Icoonvorm", selection: store.binding(\.iconShape)) {
+            Picker("Icon shape", selection: store.binding(\.iconShape)) {
                 ForEach(IconShape.allCases) { Text($0.label).tag($0) }
             }
-            Toggle("Achtergrond achter iconen", isOn: store.binding(\.iconBackgroundEnabled))
+            Toggle("Background behind icons", isOn: store.binding(\.iconBackgroundEnabled))
             if store.theme.iconBackgroundEnabled {
-                ColorPicker("Achtergrondkleur", selection: store.colorBinding(\.iconBackgroundColor), supportsOpacity: true)
+                ColorPicker("Background color", selection: store.colorBinding(\.iconBackgroundColor), supportsOpacity: true)
             }
-            slider("Binnenmarge icoon", store.binding(\.iconInset), 0...20)
-            slider("Schaduw onder iconen", store.binding(\.iconShadow), 0...20)
+            slider("Icon inset", store.binding(\.iconInset), 0...20)
+            slider("Shadow under icons", store.binding(\.iconShadow), 0...20)
         } header: {
-            sectionHeader("Icoonvorm", "app")
+            sectionHeader("Icon shape", "app")
         }
 
         Section {
-            Toggle("Naam tonen bij hover", isOn: store.binding(\.showLabels))
-            ColorPicker("Kleur actief-bolletje", selection: store.colorBinding(\.indicatorColor), supportsOpacity: true)
+            Toggle("Show name on hover", isOn: store.binding(\.showLabels))
+            ColorPicker("Running indicator color", selection: store.colorBinding(\.indicatorColor), supportsOpacity: true)
         } header: {
-            sectionHeader("Labels en indicator", "tag")
+            sectionHeader("Labels and indicator", "tag")
         }
     }
 
-    // MARK: Tab: Gedrag
+    // MARK: Tab: Behavior
 
     @ViewBuilder
     private var behaviorTab: some View {
         Section {
-            slider("Vergroting (1 = uit)", store.binding(\.magnification), 1...2.5, decimals: 2)
-            slider("Bereik van vergroting", store.binding(\.magnificationRange), 0.5...4, decimals: 1)
+            slider("Magnification (1 = off)", store.binding(\.magnification), 1...2.5, decimals: 2)
+            slider("Magnification range", store.binding(\.magnificationRange), 0.5...4, decimals: 1)
         } header: {
-            sectionHeader("Vergroting", "plus.magnifyingglass")
+            sectionHeader("Magnification", "plus.magnifyingglass")
         }
 
         Section {
-            Toggle("Glow achter het icoon", isOn: store.binding(\.glowEnabled))
+            Toggle("Glow behind the icon", isOn: store.binding(\.glowEnabled))
             if store.theme.glowEnabled {
-                ColorPicker("Glow-kleur", selection: store.colorBinding(\.glowColor), supportsOpacity: true)
-                slider("Glow-grootte", store.binding(\.glowSize), 0.6...2.5, decimals: 1)
-                slider("Glow-sterkte", store.binding(\.glowIntensity), 0...1, decimals: 2)
+                ColorPicker("Glow color", selection: store.colorBinding(\.glowColor), supportsOpacity: true)
+                slider("Glow size", store.binding(\.glowSize), 0.6...2.5, decimals: 1)
+                slider("Glow intensity", store.binding(\.glowIntensity), 0...1, decimals: 2)
             }
-            Toggle("Andere iconen dimmen", isOn: store.binding(\.dimOthers))
+            Toggle("Dim other icons", isOn: store.binding(\.dimOthers))
             if store.theme.dimOthers {
-                slider("Mate van dimmen", store.binding(\.dimAmount), 0...0.95, decimals: 2)
-                Toggle("Ook kleur verminderen", isOn: store.binding(\.dimDesaturate))
+                slider("Dim amount", store.binding(\.dimAmount), 0...0.95, decimals: 2)
+                Toggle("Also desaturate", isOn: store.binding(\.dimDesaturate))
             }
         } header: {
-            sectionHeader("Hover-effecten", "sparkles")
+            sectionHeader("Hover effects", "sparkles")
         }
 
         Section {
-            slider("Reactiesnelheid", store.binding(\.animResponse), 0.05...0.8, decimals: 2)
-            slider("Veerkracht (laag = meer wiebel)", store.binding(\.animDamping), 0.3...1, decimals: 2)
-            Toggle("Stuiteren bij openen van een app", isOn: store.binding(\.launchBounce))
-            slider("Tijd voor verbergen/tonen (sec)", store.binding(\.fadeDuration), 0...1, decimals: 2)
+            slider("Response", store.binding(\.animResponse), 0.05...0.8, decimals: 2)
+            slider("Damping (low = more wobble)", store.binding(\.animDamping), 0.3...1, decimals: 2)
+            Toggle("Bounce when opening an app", isOn: store.binding(\.launchBounce))
+            slider("Hide/show duration (sec)", store.binding(\.fadeDuration), 0...1, decimals: 2)
         } header: {
-            sectionHeader("Animatie", "waveform.path")
+            sectionHeader("Animation", "waveform.path")
         }
 
         Section {
-            Picker("Gedrag", selection: $store.windowMode) {
+            Picker("Behavior", selection: $store.windowMode) {
                 ForEach(WindowMode.allCases) { Text($0.label).tag($0) }
             }
             switch store.windowMode {
             case .none:
-                note("Vensters kunnen over de dock heen liggen.")
+                note("Windows can overlap the dock.")
             case .reserve:
-                note("Vensters worden kleiner of omhoog geschoven zodat ze niet onder de dock vallen.")
+                note("Windows are shrunk or moved up so they stay clear of the dock.")
             case .smartHide:
-                note("De dock verdwijnt als een venster erover ligt. Muis onderaan het scherm = dock terug.")
+                note("The dock hides when a window covers it. Move the mouse to the bottom of the screen to bring it back.")
             }
             if !WindowAvoider.isTrusted {
-                Text("Toegang nodig: zet Dokko (of Terminal, als je met swift run start) aan onder Privacy en beveiliging > Toegankelijkheid.")
+                Text("Access needed: enable Dokko (or Terminal, if you started it with swift run) under Privacy & Security > Accessibility.")
                     .font(.caption).foregroundStyle(.orange)
                 HStack {
-                    Button("Vraag toegang") { WindowAvoider.requestTrust() }
-                    Button("Open instellingen") { WindowAvoider.openSystemSettings() }
-                    Button("Controleer opnieuw") { store.objectWillChange.send() }
+                    Button("Request access") { WindowAvoider.requestTrust() }
+                    Button("Open System Settings") { WindowAvoider.openSystemSettings() }
+                    Button("Check again") { store.objectWillChange.send() }
                 }
             }
         } header: {
-            sectionHeader("Vensters van andere apps", "macwindow")
+            sectionHeader("Other apps' windows", "macwindow")
         }
 
         Section {
@@ -384,125 +384,125 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var updatesSection: some View {
-        LabeledContent("Huidige versie", value: updater.currentVersion)
-        Toggle("Bij opstarten naar updates zoeken", isOn: $updater.autoCheck)
+        LabeledContent("Current version", value: updater.currentVersion)
+        Toggle("Check for updates at launch", isOn: $updater.autoCheck)
         HStack {
-            Button("Zoek naar updates") { Task { await updater.check() } }
+            Button("Check for updates") { Task { await updater.check() } }
                 .disabled(updater.busy)
             if let v = updater.availableVersion {
-                Button("Installeer \(v)") { Task { await updater.install() } }
+                Button("Install \(v)") { Task { await updater.install() } }
                     .disabled(updater.busy)
             }
             if updater.busy { ProgressView().controlSize(.small) }
         }
         if !updater.status.isEmpty { note(updater.status) }
-        SecureField("GitHub-token (alleen nodig bij een privé-repo)", text: $updateTokenInput)
+        SecureField("GitHub token (only needed for a private repo)", text: $updateTokenInput)
             .textFieldStyle(.roundedBorder)
         HStack {
-            Button("Bewaar token") { updater.saveToken(updateTokenInput); updateTokenInput = "" }
+            Button("Save token") { updater.saveToken(updateTokenInput); updateTokenInput = "" }
                 .disabled(updateTokenInput.isEmpty)
             if updater.tokenSaved {
-                Button("Verwijder token") { updater.saveToken("") }
+                Button("Remove token") { updater.saveToken("") }
             }
         }
-        note(updater.tokenSaved ? "Token staat in je sleutelhanger."
-             : "Maak een fine-grained token met leesrechten (Contents) voor alleen deze repo.")
+        note(updater.tokenSaved ? "The token is stored in your keychain."
+             : "Create a fine-grained token with read access (Contents) for this repo only.")
     }
 
-    // MARK: Tab: Thema's
+    // MARK: Tab: Themes
 
     @ViewBuilder
     private var themesTab: some View {
         Section {
-            Picker("Palet", selection: $paletteIndex) {
+            Picker("Palette", selection: $paletteIndex) {
                 ForEach(Array(Palettes.all.enumerated()), id: \.offset) { i, p in
                     Text(p.name).tag(i)
                 }
             }
             swatches(Palettes.all[paletteIndex].palette)
-            Picker("Stijl", selection: $paletteStyle) {
+            Picker("Style", selection: $paletteStyle) {
                 ForEach(DockStyle.allCases) { Text($0.label).tag($0) }
             }
-            Button("Maak dock-thema uit palet") {
+            Button("Create dock theme from palette") {
                 store.createFromPalette(Palettes.all[paletteIndex], style: paletteStyle)
             }
-            note("Maakt een nieuw thema in de lijst. Daarna kun je het verder aanpassen.")
+            note("Adds a new theme to the list. You can then adjust it further.")
         } header: {
-            sectionHeader("Palet", "swatchpalette")
+            sectionHeader("Palette", "swatchpalette")
         }
 
         Section {
-            Button("Lees kleuren uit mijn wallpaper") {
+            Button("Read colors from my wallpaper") {
                 if let url = WallpaperPalette.currentWallpaperURL(),
                    let p = WallpaperPalette.extract(from: url) {
                     wallpaperPalette = p
                     wallpaperMessage = ""
                 } else {
                     wallpaperPalette = nil
-                    wallpaperMessage = "Kon het wallpaper niet lezen (bewegende wallpapers worden niet ondersteund)."
+                    wallpaperMessage = "Couldn't read the wallpaper (dynamic wallpapers are not supported)."
                 }
             }
             if let wp = wallpaperPalette {
                 swatches(wp)
-                Button("Maak dock-thema uit wallpaper (stijl hierboven)") {
+                Button("Create dock theme from wallpaper (style above)") {
                     store.createFromPalette(NamedPalette(name: "Wallpaper", palette: wp), style: paletteStyle)
                 }
             }
             if !wallpaperMessage.isEmpty { note(wallpaperMessage) }
-            Toggle("Wallpaper automatisch volgen", isOn: $store.followWallpaper)
+            Toggle("Follow wallpaper automatically", isOn: $store.followWallpaper)
             if store.followWallpaper {
-                Picker("Stijl bij volgen", selection: $store.followStyle) {
+                Picker("Style when following", selection: $store.followStyle) {
                     ForEach(DockStyle.allCases) { Text($0.label).tag($0) }
                 }
-                note("Bij elke wallpaper-wissel wordt het thema \"Wallpaper (auto)\" opnieuw gemaakt en gekozen. Eigen aanpassingen daaraan worden overschreven; dupliceer het thema om ze te bewaren.")
+                note("On every wallpaper change, the \"Wallpaper (auto)\" theme is recreated and selected. Your edits to it are overwritten; duplicate the theme to keep them.")
             }
         } header: {
-            sectionHeader("Palet uit wallpaper", "photo")
+            sectionHeader("Palette from wallpaper", "photo")
         }
 
         Section {
-            note("Map: ~/.config/dockstudio/themes. Gewone json-bestanden, handig voor je dotfiles.")
+            note("Folder: ~/.config/dockstudio/themes. Plain JSON files, handy for your dotfiles.")
             HStack {
-                Button("Open map") { store.openThemesFolder() }
-                Button("Herlaad uit map") { store.loadFromFolder() }
-                Button("Sla alle thema's op") { store.saveAllToFolder() }
+                Button("Open folder") { store.openThemesFolder() }
+                Button("Reload from folder") { store.loadFromFolder() }
+                Button("Save all themes") { store.saveAllToFolder() }
             }
             if !store.status.isEmpty { note(store.status) }
         } header: {
-            sectionHeader("Thema's als bestanden", "doc.text")
+            sectionHeader("Themes as files", "doc.text")
         }
     }
 
-    // MARK: Tab: Groepen
+    // MARK: Tab: Groups
 
     @ViewBuilder
     private var groupsTab: some View {
         Section {
-            note("Een groep verschijnt als één icoon in de dock. Klik erop om de inhoud te zien. Je kunt apps en Home Assistant-acties erin zetten door ze op de groep te slepen, via rechtsklik 'Voeg toe aan groep', of hieronder.")
-            Button("Nieuwe groep") { prefs.newGroup(with: nil) }
+            note("A group appears as a single icon in the dock. Click it to see its contents. Add apps and Home Assistant actions by dragging them onto the group, via right-click 'Add to group', or below.")
+            Button("New group") { prefs.newGroup(with: nil) }
         } header: {
-            sectionHeader("Groepen", "folder")
+            sectionHeader("Groups", "folder")
         }
 
         ForEach($prefs.groups) { $g in
             Section {
-                TextField("Naam", text: $g.name)
-                Picker("Weergave", selection: $g.style.layout) {
-                    Text("Raster").tag(GroupLayout.grid)
-                    Text("Lijst").tag(GroupLayout.list)
+                TextField("Name", text: $g.name)
+                Picker("Layout", selection: $g.style.layout) {
+                    Text("Grid").tag(GroupLayout.grid)
+                    Text("List").tag(GroupLayout.list)
                 }
                 .pickerStyle(.segmented)
                 if g.style.layout == .grid {
                     Stepper(value: $g.style.columns, in: 0...8) {
-                        Text("Kolommen: " + (g.style.columns == 0 ? "automatisch" : "\(g.style.columns)"))
+                        Text("Columns: " + (g.style.columns == 0 ? "automatic" : "\(g.style.columns)"))
                     }
                 }
-                slider("Icoongrootte", $g.style.iconSize, 28...100)
-                Toggle("Namen tonen", isOn: $g.style.showNames)
-                Picker("Achtergrond", selection: $g.style.background) {
-                    Text("Thema").tag(GroupBackground.theme)
-                    Text("Glas").tag(GroupBackground.glass)
-                    Text("Geen").tag(GroupBackground.none)
+                slider("Icon size", $g.style.iconSize, 28...100)
+                Toggle("Show names", isOn: $g.style.showNames)
+                Picker("Background", selection: $g.style.background) {
+                    Text("Theme").tag(GroupBackground.theme)
+                    Text("Glass").tag(GroupBackground.glass)
+                    Text("None").tag(GroupBackground.none)
                 }
                 ForEach(g.members, id: \.self) { path in
                     HStack {
@@ -533,13 +533,13 @@ struct SettingsView: View {
                         .buttonStyle(.borderless)
                     }
                 }
-                Menu("Voeg app of actie toe") {
+                Menu("Add app or action") {
                     ForEach(dockModel.items.filter { $0.groupID == nil && !$0.isTrash }) { app in
                         Button(app.name) { prefs.add(app.id, to: g.id) }
                     }
                 }
-                Button("Kies app van schijf…") { pickApps(for: g.id) }
-                Button("Zoek Home Assistant-actie…") {
+                Button("Choose app from disk…") { pickApps(for: g.id) }
+                Button("Find Home Assistant action…") {
                     groupHAFilter = ""
                     haPickerGroup = g.id
                 }
@@ -549,14 +549,14 @@ struct SettingsView: View {
                 ), arrowEdge: .bottom) {
                     haPicker(for: g.id)
                 }
-                Button("Verwijder groep", role: .destructive) { prefs.delete(g.id) }
+                Button("Delete group", role: .destructive) { prefs.delete(g.id) }
             } header: {
                 sectionHeader(g.name, "folder")
             }
         }
     }
 
-    // MARK: HA-iconen
+    // MARK: HA icons
 
     private var haStyleBinding: Binding<HAIconStyle> {
         Binding(get: { ha.config.iconStyle ?? HAIconStyle() },
@@ -582,26 +582,26 @@ struct SettingsView: View {
                     .frame(width: 40, height: 40)
             }
         }
-        Picker("Achtergrond van het icoon", selection: haStyleBinding.tile) {
-            Text("Afgerond").tag(HATile.rounded)
-            Text("Cirkel").tag(HATile.circle)
-            Text("Alleen symbool").tag(HATile.none)
+        Picker("Icon background", selection: haStyleBinding.tile) {
+            Text("Rounded").tag(HATile.rounded)
+            Text("Circle").tag(HATile.circle)
+            Text("Symbol only").tag(HATile.none)
         }
         .pickerStyle(.segmented)
-        Toggle("Kleur 'aan' uit het thema-accent", isOn: haStyleBinding.useThemeAccent)
+        Toggle("'On' color from the theme accent", isOn: haStyleBinding.useThemeAccent)
         if !haStyleBinding.wrappedValue.useThemeAccent {
-            ColorPicker("Kleur als aan", selection: haColorBinding(\.onColor), supportsOpacity: false)
+            ColorPicker("Color when on", selection: haColorBinding(\.onColor), supportsOpacity: false)
         }
-        ColorPicker("Kleur als uit", selection: haColorBinding(\.offColor), supportsOpacity: false)
-        Toggle("Kleurverloop", isOn: haStyleBinding.gradient)
-        slider("Grootte symbool", haStyleBinding.glyphSize, 0.3...0.8, decimals: 2)
-        note("Per entiteit kun je een eigen symbool en kleur kiezen met het penseel-icoon in de lijst hieronder.")
+        ColorPicker("Color when off", selection: haColorBinding(\.offColor), supportsOpacity: false)
+        Toggle("Gradient", isOn: haStyleBinding.gradient)
+        slider("Symbol size", haStyleBinding.glyphSize, 0.3...0.8, decimals: 2)
+        note("Pick a custom symbol and color per entity with the brush icon in the list below.")
     }
 
     private func styleButton(_ id: String) -> some View {
         Button { haStyleEntity = id } label: { Image(systemName: "paintbrush") }
             .buttonStyle(.borderless)
-            .help("Symbool en kleur aanpassen")
+            .help("Change symbol and color")
             .popover(isPresented: Binding(
                 get: { haStyleEntity == id },
                 set: { on in if !on, haStyleEntity == id { haStyleEntity = nil } }
@@ -635,7 +635,7 @@ struct SettingsView: View {
                                            symbol: e?.symbol, color: e?.color))
                     .resizable().frame(width: 44, height: 44)
             }
-            TextField("SF Symbol-naam, bijv. lamp.floor.fill", text: Binding(
+            TextField("SF Symbol name, e.g. lamp.floor.fill", text: Binding(
                 get: { e?.symbol ?? "" },
                 set: { v in updateEntity(id) { $0.symbol = v.isEmpty ? nil : v } }
             ))
@@ -648,17 +648,17 @@ struct SettingsView: View {
                     .buttonStyle(.bordered)
                 }
             }
-            Toggle("Eigen kleur", isOn: Binding(
+            Toggle("Custom color", isOn: Binding(
                 get: { e?.color != nil },
                 set: { on in updateEntity(id) { $0.color = on ? (ha.config.iconStyle ?? HAIconStyle()).onColor : nil } }
             ))
             if e?.color != nil {
-                ColorPicker("Kleur als aan", selection: Binding(
+                ColorPicker("Color when on", selection: Binding(
                     get: { e?.color?.color ?? .yellow },
                     set: { c in updateEntity(id) { $0.color = RGBA(color: c) } }
                 ), supportsOpacity: false)
             }
-            Button("Zet terug naar standaard") {
+            Button("Reset to default") {
                 updateEntity(id) { $0.symbol = nil; $0.color = nil }
             }
         }
@@ -677,7 +677,7 @@ struct SettingsView: View {
         panel.allowedContentTypes = [.application]
         panel.allowsMultipleSelection = true
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        panel.message = "Kies de apps voor deze groep"
+        panel.message = "Choose the apps for this group"
         NSApp.activate(ignoringOtherApps: true)
         if panel.runModal() == .OK {
             for u in panel.urls { prefs.add(u.standardizedFileURL.path, to: gid) }
@@ -692,23 +692,23 @@ struct SettingsView: View {
         }.prefix(8))
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
-                TextField("Zoek entiteit, bijv. woonkamer", text: $groupHAFilter)
+                TextField("Search entity, e.g. living room", text: $groupHAFilter)
                     .textFieldStyle(.roundedBorder)
                 Button { ha.fetchEntities() } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless)
-                    .help("Entiteiten opnieuw ophalen")
+                    .help("Reload entities")
             }
             if ha.available.isEmpty {
-                Text(ha.tokenSaved ? "Nog geen entiteiten. Klik op vernieuwen."
-                                   : "Sla eerst een token op onder Koppelingen.")
+                Text(ha.tokenSaved ? "No entities yet. Click refresh."
+                                   : "Save a token under Integrations first.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else if words.isEmpty {
-                Text("Typ om te zoeken in \(ha.available.count) entiteiten.")
+                Text("Type to search \(ha.available.count) entities.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else if matches.isEmpty {
-                Text("Geen resultaten.").font(.caption).foregroundStyle(.secondary)
+                Text("No results.").font(.caption).foregroundStyle(.secondary)
             }
             ForEach(matches) { e in
                 Button {
@@ -749,18 +749,18 @@ struct SettingsView: View {
         return NSWorkspace.shared.icon(forFile: path)
     }
 
-    // MARK: Tab: Tegels
+    // MARK: Tab: Tiles
 
     private func sideThemePicker(_ title: String, _ selection: Binding<UUID?>) -> some View {
         Picker(title, selection: selection) {
-            Text("Zelfde als hoofd-dock").tag(UUID?.none)
+            Text("Same as main dock").tag(UUID?.none)
             ForEach(store.themes) { th in
                 Text(th.name).tag(UUID?.some(th.id))
             }
         }
     }
 
-    /// Leeg (nil) betekent: zelfde als de afstand tot de onderrand.
+    /// Empty (nil) means: same as the distance to the bottom edge.
     private func edgeBinding(_ kp: ReferenceWritableKeyPath<TileStore, Double?>) -> Binding<Double> {
         Binding(get: { tileStore[keyPath: kp] ?? max(store.theme.bottomMargin, 0) },
                 set: { tileStore[keyPath: kp] = $0 })
@@ -769,47 +769,51 @@ struct SettingsView: View {
     @ViewBuilder
     private var tilesTab: some View {
         Section {
-            Toggle("Tegels naast de dock tonen", isOn: $tileStore.enabled)
-            sideThemePicker("Opmaak links", $tileStore.leftTheme)
-            sideThemePicker("Opmaak rechts", $tileStore.rightTheme)
-            DisclosureGroup("Afstanden") {
-                slider("Tot dock links", $tileStore.gapLeft, 0...400)
-                slider("Tot dock rechts", $tileStore.gapRight, 0...400)
-                slider("Tot schermrand links", edgeBinding(\.edgeLeft), 0...800)
-                slider("Tot schermrand rechts", edgeBinding(\.edgeRight), 0...800)
+            Toggle("Show tiles", isOn: $tileStore.enabled)
+            sideThemePicker("Style left", $tileStore.leftTheme)
+            sideThemePicker("Style right", $tileStore.rightTheme)
+            DisclosureGroup("Spacing") {
+                slider("To dock, left", $tileStore.gapLeft, 0...400)
+                slider("To dock, right", $tileStore.gapRight, 0...400)
+                slider("To screen edge, left", edgeBinding(\.edgeLeft), 0...800)
+                slider("To screen edge, right", edgeBinding(\.edgeRight), 0...800)
             }
-            Menu("Nieuwe tegel") {
-                Button("3D-print voortgang (Home Assistant)") { addTile(.printer) }
-                Button("VPN-status") { addTile(.vpn) }
-                Button("Claude-verbruik (lokale logs)") { addTile(.claude) }
-                Button("Processor") { addTile(.cpu) }
-                Button("Accu") { addTile(.battery) }
+            Menu("New tile") {
+                Button("3D print progress (Home Assistant)") { addTile(.printer) }
+                Button("VPN status") { addTile(.vpn) }
+                Button("Claude usage (local logs)") { addTile(.claude) }
+                Button("CPU") { addTile(.cpu) }
+                Button("Battery") { addTile(.battery) }
                 Divider()
-                Button("Klok") { addTile(.clock) }
-                Button("Weer") { addTile(.weather) }
+                Button("Clock") { addTile(.clock) }
+                Button("Weather") { addTile(.weather) }
                 Divider()
-                Button("Knop: map openen") { addTile(.folder) }
-                Button("Knop: server verbinden") { addTile(.server) }
-                Button("Invoerveld: ga naar map") { addTile(.goTo) }
-                Button("Invoerveld: verbind met server") { addTile(.connect) }
+                Button("Button: open folder") { addTile(.folder) }
+                Button("Button: connect to server") { addTile(.server) }
+                Button("Input field: go to folder") { addTile(.goTo) }
+                Button("Input field: connect to server") { addTile(.connect) }
                 Divider()
-                Button("Eigen shell-commando") { addTile(.command) }
-                Button("URL met JSON") { addTile(.url) }
+                Button("Custom shell command") { addTile(.command) }
+                Button("URL with JSON") { addTile(.url) }
             }
-            note("Een kant verschijnt zodra er een tegel op staat. Tegels zijn zo groot als je dock-iconen. Bij 'Bij klikken' kun je van elke tegel een knop maken.")
+            note("A side appears as soon as it has a tile. Tiles are the size of your dock icons. Use 'On click' to turn any tile into a button.")
         } header: {
-            sectionHeader("Tweede dock", "rectangle.split.3x1")
+            sectionHeader("Second dock", "rectangle.split.3x1")
         }
 
         Section {
             tileLayout
-            note("Klik op een tegel om hem in te stellen. Kant en 'tegen de schermrand' bepalen in welke groep hij staat.")
+            if tileStore.tiles.isEmpty {
+                note("No tiles yet. Add one with 'New tile'.")
+            } else {
+                note("Click a tile to edit it.")
+            }
         } header: {
-            sectionHeader("Indeling", "square.grid.2x2")
+            sectionHeader("Tiles", "square.grid.2x2")
         }
 
         if let tile = tileStore.tiles.first(where: { $0.id == selectedTileID }) {
-            // Binding op id i.p.v. index: veilig als de tegel net verwijderd wordt.
+            // Bind by id instead of index: safe if the tile was just deleted.
             tileDetail(Binding(
                 get: { tileStore.tiles.first { $0.id == tile.id } ?? tile },
                 set: { v in
@@ -819,84 +823,66 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: Tegels: indeling
+    // MARK: Tiles: grid
 
     private func addTile(_ p: TileStore.Preset) {
         tileStore.add(p)
         selectedTileID = tileStore.tiles.last?.id
     }
 
+    /// Grid of all tiles; click a card to edit that tile.
     private var tileLayout: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: 18) {
-                tileGroup("Rand links", .left, edge: true)
-                tileGroup("Naast dock links", .left, edge: false)
-                VStack(spacing: 6) {
-                    Text("Dock").font(.caption).foregroundStyle(.secondary)
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(Color.secondary.opacity(0.15))
-                        .frame(width: 90, height: 44)
-                        .overlay(Image(systemName: "dock.rectangle").foregroundStyle(.secondary))
-                }
-                tileGroup("Naast dock rechts", .right, edge: false)
-                tileGroup("Rand rechts", .right, edge: true)
-            }
-            .padding(.vertical, 4)
-        }
-    }
-
-    private func tileGroup(_ title: String, _ side: TileSide, edge: Bool) -> some View {
-        let items = tileStore.tiles(on: side, edge: edge)
-        let theme = tileStore.sideTheme(side, main: store.theme)
-        return VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            HStack(alignment: .top, spacing: 6) {
-                if items.isEmpty {
-                    RoundedRectangle(cornerRadius: 10)
-                        .strokeBorder(Color.secondary.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [4]))
-                        .frame(width: 44, height: 44)
-                }
-                ForEach(items) { tile in
-                    let selected = tile.id == selectedTileID
-                    Button { selectedTileID = tile.id } label: {
-                        VStack(spacing: 4) {
-                            TileView(tile: tile, theme: theme, size: 44)
-                                .allowsHitTesting(false)
-                            Text(tile.title).font(.caption2).lineLimit(1).frame(width: 56)
-                        }
-                        .padding(4)
-                        .background(RoundedRectangle(cornerRadius: 10)
-                            .fill(selected ? Color.accentColor.opacity(0.18) : .clear))
-                        .overlay(RoundedRectangle(cornerRadius: 10)
-                            .stroke(selected ? Color.accentColor : .clear, lineWidth: 2))
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 10)], spacing: 10) {
+            ForEach(tileStore.tiles) { tile in
+                tileCard(tile)
             }
         }
+        .padding(.vertical, 4)
     }
 
-    // MARK: Tegels: instellingen van de geselecteerde tegel
+    private func tileCard(_ tile: TileConfig) -> some View {
+        let selected = tile.id == selectedTileID
+        let place = (tile.side == .left ? "Left" : "Right") + (tile.edge ? ", screen edge" : ", next to dock")
+        return Button { selectedTileID = selected ? nil : tile.id } label: {
+            VStack(spacing: 6) {
+                TileView(tile: tile, theme: tileStore.sideTheme(tile.side, main: store.theme), size: 44)
+                    .allowsHitTesting(false)
+                Text(tile.title.isEmpty ? tile.kind.label : tile.title)
+                    .font(.caption).lineLimit(1).truncationMode(.middle)
+                Text(place)
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(10)
+            .background(RoundedRectangle(cornerRadius: 10)
+                .fill(selected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.08)))
+            .overlay(RoundedRectangle(cornerRadius: 10)
+                .stroke(selected ? Color.accentColor : .clear, lineWidth: 2))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: Tiles: settings of the selected tile
 
     @ViewBuilder
     private func tileDetail(_ b: Binding<TileConfig>) -> some View {
         let t = b.wrappedValue
         Section {
-            TextField("Titel", text: b.title)
-            Picker("Kant", selection: b.side) {
-                Text("Links").tag(TileSide.left)
-                Text("Rechts").tag(TileSide.right)
+            TextField("Title", text: b.title)
+            Picker("Side", selection: b.side) {
+                Text("Left").tag(TileSide.left)
+                Text("Right").tag(TileSide.right)
             }
             .pickerStyle(.segmented)
-            Toggle("Tegen de schermrand, los van de dock", isOn: b.edge)
-            Picker("Bron", selection: b.kind) {
+            Toggle("At the screen edge, apart from the dock", isOn: b.edge)
+            Picker("Source", selection: b.kind) {
                 ForEach(TileKind.allCases) { Text($0.label).tag($0) }
             }
             tileSourceFields(b)
             if t.kind.choosesDisplay {
-                Picker("Weergave", selection: b.display) {
-                    Text("Waarde").tag(TileDisplay.value)
+                Picker("Display", selection: b.display) {
+                    Text("Value").tag(TileDisplay.value)
                     Text("Ring").tag(TileDisplay.ring)
                     Text("Status").tag(TileDisplay.status)
                 }
@@ -904,32 +890,32 @@ struct SettingsView: View {
             }
             if t.kind.hasInterval {
                 Stepper(value: b.interval, in: 5...3600, step: t.kind == .weather ? 60 : 5) {
-                    Text("Verversen elke \(Int(t.interval)) s")
+                    Text("Refresh every \(Int(t.interval)) s")
                 }
             }
             HStack {
                 Button { tileStore.move(t.id, by: -1) } label: { Image(systemName: "chevron.left") }
-                    .help("Naar links")
+                    .help("Move left")
                 Button { tileStore.move(t.id, by: 1) } label: { Image(systemName: "chevron.right") }
-                    .help("Naar rechts")
+                    .help("Move right")
                 Spacer()
-                Button("Verwijder tegel", role: .destructive) {
+                Button("Delete tile", role: .destructive) {
                     selectedTileID = nil
                     tileStore.tiles.removeAll { $0.id == t.id }
                 }
             }
         } header: {
-            sectionHeader(t.title.isEmpty ? "Tegel" : t.title, "square.grid.2x2")
+            sectionHeader(t.title.isEmpty ? "Tile" : t.title, "square.grid.2x2")
         }
 
         Section {
             if t.kind != .clock {
                 HStack {
-                    TextField("Symbool: SF Symbol of mdi:naam", text: b.symbol)
+                    TextField("Symbol: SF Symbol or mdi:name", text: b.symbol)
                         .textFieldStyle(.roundedBorder)
                     TileGlyph(name: t.symbol, size: 18, color: .primary)
                         .frame(width: 26, height: 26)
-                    Button("Zoek…") { iconPickerID = t.id }
+                    Button("Search…") { iconPickerID = t.id }
                         .popover(isPresented: Binding(
                             get: { iconPickerID == t.id },
                             set: { on in if !on, iconPickerID == t.id { iconPickerID = nil } }
@@ -942,28 +928,28 @@ struct SettingsView: View {
                 }
             }
             if t.kind.hasNumericValue {
-                TextField("Eenheid, bijv. %", text: b.unit)
+                TextField("Unit, e.g. %", text: b.unit)
             }
             if t.display == .ring && t.kind.hasNumericValue {
-                slider("Ring leeg bij", b.lo, -100...1000)
-                slider("Ring vol bij", b.hi, 0...1000)
+                slider("Ring empty at", b.lo, -100...1000)
+                slider("Ring full at", b.hi, 0...1000)
             }
-            Toggle("Eigen kleur", isOn: Binding(
+            Toggle("Custom color", isOn: Binding(
                 get: { t.color != nil },
                 set: { on in b.wrappedValue.color = on ? RGBA(0.35, 0.8, 1.0) : nil }
             ))
             if t.color != nil {
-                ColorPicker("Kleur", selection: Binding(
+                ColorPicker("Color", selection: Binding(
                     get: { t.color?.color ?? .blue },
                     set: { b.wrappedValue.color = RGBA(color: $0) }
                 ), supportsOpacity: false)
             }
         } header: {
-            sectionHeader("Uiterlijk", "paintbrush")
+            sectionHeader("Appearance", "paintbrush")
         }
 
         Section {
-            Picker("Bij klikken", selection: b.action) {
+            Picker("On click", selection: b.action) {
                 ForEach(TileAction.allCases) { Text($0.label).tag($0) }
             }
             if t.action != .none {
@@ -971,19 +957,19 @@ struct SettingsView: View {
                     TextField(t.action.placeholder, text: b.actionTarget)
                         .textFieldStyle(.roundedBorder)
                     if t.action == .folder {
-                        Button("Kies…") { pickTileFolder(b) }
+                        Button("Choose…") { pickTileFolder(b) }
                     }
                 }
                 if t.action == .ha {
-                    note("Scènes, scripts en knoppen worden uitgevoerd, schakelaars en lampen gaan aan of uit.")
+                    note("Scenes, scripts and buttons are run; switches and lights are toggled.")
                 }
                 if t.action == .goTo || t.action == .connect {
-                    note("Dit staat al in het invoerveld als het opent. Enter = openen, Esc = sluiten.")
+                    note("This is prefilled when the input field opens. Enter = open, Esc = close.")
                 }
                 HotKeyField(key: b.hotkey)
             }
         } header: {
-            sectionHeader("Bij klikken", "cursorarrow.click")
+            sectionHeader("On click", "cursorarrow.click")
         }
     }
 
@@ -992,9 +978,9 @@ struct SettingsView: View {
         switch t.wrappedValue.kind {
         case .ha:
             HStack {
-                TextField("Entiteit, bijv. sensor.printer_voortgang", text: t.entity)
+                TextField("Entity, e.g. sensor.printer_progress", text: t.entity)
                     .textFieldStyle(.roundedBorder)
-                Button("Zoek…") {
+                Button("Search…") {
                     tileFilter = ""
                     tilePickerID = t.wrappedValue.id
                 }
@@ -1005,55 +991,55 @@ struct SettingsView: View {
                     tileEntityPicker(t)
                 }
             }
-            note("De waarde van de entiteit wordt elke paar seconden opgehaald. Getallen krijgen een eenheid en een ring, andere waarden (aan/uit, thuis/weg) worden vertaald.")
+            note("The entity's value is fetched every few seconds. Numbers get a unit and a ring; other values (on/off, home/away) are shown as words.")
         case .shell:
-            TextField("Commando", text: t.command)
+            TextField("Command", text: t.command)
                 .textFieldStyle(.roundedBorder)
-            note("De eerste regel van de uitvoer wordt getoond. Met 'tekst|42' vult de ring zich tot 42%. Het commando draait in zsh en mag maximaal 15 seconden duren.")
+            note("The first line of output is shown. With 'text|42' the ring fills to 42%. The command runs in zsh and may take up to 15 seconds.")
         case .http:
-            TextField("URL, bijv. http://printer.local/printer/objects/query?display_status", text: t.url)
+            TextField("URL, e.g. http://printer.local/printer/objects/query?display_status", text: t.url)
                 .textFieldStyle(.roundedBorder)
-            TextField("Pad in de JSON, bijv. result.status.display_status.progress", text: t.jsonPath)
+            TextField("Path in the JSON, e.g. result.status.display_status.progress", text: t.jsonPath)
                 .textFieldStyle(.roundedBorder)
-            SecureField("Bearer-token (optioneel)", text: $tileToken)
+            SecureField("Bearer token (optional)", text: $tileToken)
                 .textFieldStyle(.roundedBorder)
             HStack {
-                Button("Bewaar token") {
+                Button("Save token") {
                     tileStore.setToken(tileToken, for: t.wrappedValue.id)
                     tileToken = ""
                 }
                 .disabled(tileToken.isEmpty)
                 if tileStore.token(for: t.wrappedValue.id) != nil {
-                    Button("Verwijder token") { tileStore.setToken("", for: t.wrappedValue.id) }
+                    Button("Remove token") { tileStore.setToken("", for: t.wrappedValue.id) }
                 }
             }
-            note("Een getal van 0 tot 1, zoals de voortgang van Moonraker, vul je met 'Ring vol bij' = 1.")
+            note("For a number from 0 to 1, like Moonraker's progress, set 'Ring full at' = 1.")
         case .vpn:
-            note("Toont 'Aan' zodra een VPN-verbinding actief is, ook bij apps als WireGuard of Tailscale.")
+            note("Shows 'On' as soon as a VPN connection is active, including apps like WireGuard or Tailscale.")
         case .system:
-            Picker("Meting", selection: t.metric) {
+            Picker("Metric", selection: t.metric) {
                 ForEach(SystemMetric.allCases) { Text($0.label).tag($0) }
             }
         case .clock:
-            Picker("Tijdzone", selection: t.timezone) {
-                Text("Lokale tijd").tag("")
+            Picker("Time zone", selection: t.timezone) {
+                Text("Local time").tag("")
                 ForEach(TimeZone.knownTimeZoneIdentifiers, id: \.self) { Text($0).tag($0) }
             }
-            note("Bij een andere tijdzone toont de tegel de titel (bijvoorbeeld de plaatsnaam) in plaats van de datum.")
+            note("For another time zone, the tile shows its title (for example the city) instead of the date.")
         case .weather:
-            TextField("Plaats, bijv. Utrecht", text: t.place)
+            TextField("Place, e.g. London", text: t.place)
                 .textFieldStyle(.roundedBorder)
-            note("Temperatuur en weertype via Open-Meteo. Er is geen account of sleutel nodig.")
+            note("Temperature and conditions via Open-Meteo. No account or key needed.")
         case .button:
-            note("Deze tegel toont alleen een symbool en een titel. Kies hieronder wat een klik doet.")
+            note("This tile only shows a symbol and a title. Choose below what a click does.")
         case .claude:
-            Picker("Periode", selection: t.period) {
-                Text("Vandaag").tag(ClaudePeriod.day)
-                Text("Laatste 7 dagen").tag(ClaudePeriod.week)
+            Picker("Period", selection: t.period) {
+                Text("Today").tag(ClaudePeriod.day)
+                Text("Last 7 days").tag(ClaudePeriod.week)
             }
             .pickerStyle(.segmented)
-            slider("Budget voor ring (tokens, 0 = geen)", t.hi, 0...50_000_000)
-            note("Telt invoer, uitvoer en cache-aanmaak uit de lokale Claude Code-logs in ~/.claude. Dit is alleen verbruik van Claude Code op deze Mac.")
+            slider("Ring budget (tokens, 0 = none)", t.hi, 0...50_000_000)
+            note("Counts input, output and cache creation from the local Claude Code logs in ~/.claude. This is Claude Code usage on this Mac only.")
         }
     }
 
@@ -1075,27 +1061,27 @@ struct SettingsView: View {
         }.prefix(8))
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
-                TextField("Zoek entiteit, bijv. printer", text: $tileFilter)
+                TextField("Search entity, e.g. printer", text: $tileFilter)
                     .textFieldStyle(.roundedBorder)
                 Button { ha.fetchEntities() } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless)
             }
             if ha.available.isEmpty {
-                Text(ha.tokenSaved ? "Nog geen entiteiten. Klik op vernieuwen."
-                                   : "Sla eerst een token op onder Koppelingen.")
+                Text(ha.tokenSaved ? "No entities yet. Click refresh."
+                                   : "Save a token under Integrations first.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else if words.isEmpty {
-                Text("Typ om te zoeken in \(ha.available.count) entiteiten.")
+                Text("Type to search \(ha.available.count) entities.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else if matches.isEmpty {
-                Text("Geen resultaten.").font(.caption).foregroundStyle(.secondary)
+                Text("No results.").font(.caption).foregroundStyle(.secondary)
             }
             ForEach(matches) { e in
                 Button {
                     t.wrappedValue.entity = e.id
-                    if t.wrappedValue.title == "Tegel" || t.wrappedValue.title == "Print" {
+                    if t.wrappedValue.title == "Tile" || t.wrappedValue.title == "Tegel" || t.wrappedValue.title == "Print" {
                         t.wrappedValue.title = e.name
                     }
                     tilePickerID = nil
@@ -1120,41 +1106,41 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: Tab: Koppelingen
+    // MARK: Tab: Integrations
 
     @ViewBuilder
     private var connectionsTab: some View {
         Section {
-            Toggle("Scripts uitvoeren bij een themawissel", isOn: $store.hooksEnabled)
-            note("Scripts in ~/.config/dockstudio/hooks krijgen de kleuren als variabelen (DOCKSTUDIO_BG, _FG, _ACCENT, …). Alleen uitvoerbare bestanden (chmod +x) draaien.")
+            Toggle("Run scripts on theme change", isOn: $store.hooksEnabled)
+            note("Scripts in ~/.config/dockstudio/hooks get the colors as variables (DOCKSTUDIO_BG, _FG, _ACCENT, …). Only executable files (chmod +x) run.")
             HStack {
-                Button("Open hooks-map") {
+                Button("Open hooks folder") {
                     HookRunner.ensureFolder()
                     NSWorkspace.shared.open(HookRunner.folder)
                 }
-                Button("Voer hooks nu uit") {
+                Button("Run hooks now") {
                     HookRunner.run(theme: store.theme, force: true)
                 }
             }
         } header: {
-            sectionHeader("Hooks bij themawissel", "terminal")
+            sectionHeader("Hooks on theme change", "terminal")
         }
 
         Section {
-            Toggle("Home Assistant gebruiken", isOn: $ha.config.enabled)
+            Toggle("Use Home Assistant", isOn: $ha.config.enabled)
             TextField("URL", text: $ha.config.baseURL)
             SecureField("Long-lived access token", text: $tokenInput)
             HStack {
-                Button("Bewaar token") {
+                Button("Save token") {
                     ha.saveToken(tokenInput)
                     tokenInput = ""
                 }
                 .disabled(tokenInput.isEmpty)
-                Button("Test verbinding") { ha.testConnection() }
+                Button("Test connection") { ha.testConnection() }
             }
             note(ha.tokenSaved
-                 ? "Het token staat in de Sleutelhanger."
-                 : "Nog geen token. Maak er een in Home Assistant: profiel > Beveiliging > Langdurige toegangstokens.")
+                 ? "The token is stored in the Keychain."
+                 : "No token yet. Create one in Home Assistant: Profile > Security > Long-lived access tokens.")
             if !ha.status.isEmpty { note(ha.status) }
         } header: {
             sectionHeader("Home Assistant", "house")
@@ -1163,12 +1149,12 @@ struct SettingsView: View {
         Section {
             haStyleSection
         } header: {
-            sectionHeader("Uiterlijk van HA-iconen", "paintbrush")
+            sectionHeader("HA icon appearance", "paintbrush")
         }
 
         Section {
             if ha.config.dockEntities.isEmpty && ha.config.themeLights.isEmpty && ha.config.themeScene.isEmpty {
-                note("Nog niets gekozen. Zoek hieronder een lamp, schakelaar of scène.")
+                note("Nothing chosen yet. Search for a light, switch or scene below.")
             }
             ForEach(ha.config.dockEntities) { e in
                 HStack {
@@ -1180,7 +1166,7 @@ struct SettingsView: View {
             }
             ForEach(ha.config.groupEntities ?? []) { e in
                 HStack {
-                    selectedRow(symbol: e.symbol ?? HAIcon.symbol(for: e.domain), title: e.name, subtitle: e.id, badge: "Groep") {
+                    selectedRow(symbol: e.symbol ?? HAIcon.symbol(for: e.domain), title: e.name, subtitle: e.id, badge: "Group") {
                         ha.config.groupEntities?.removeAll { $0.id == e.id }
                         for g in prefs.groups { prefs.remove("ha:\(e.id)", from: g.id) }
                     }
@@ -1189,25 +1175,25 @@ struct SettingsView: View {
             }
             ForEach(ha.config.themeLights, id: \.self) { id in
                 selectedRow(symbol: "lightbulb", title: ha.available.first { $0.id == id }?.name ?? id,
-                            subtitle: id, badge: "Thema") {
+                            subtitle: id, badge: "Theme") {
                     ha.config.themeLights.removeAll { $0 == id }
                 }
             }
             if !ha.config.themeScene.isEmpty {
                 selectedRow(symbol: "sparkles",
                             title: ha.available.first { $0.id == ha.config.themeScene }?.name ?? ha.config.themeScene,
-                            subtitle: ha.config.themeScene, badge: "Thema-scène") {
+                            subtitle: ha.config.themeScene, badge: "Theme scene") {
                     ha.config.themeScene = ""
                 }
             }
         } header: {
-            sectionHeader("Gekozen entiteiten", "checklist")
+            sectionHeader("Chosen entities", "checklist")
         }
 
         Section {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Zoek entiteit, bijv. woonkamer of light.", text: $entityFilter)
+                TextField("Search entity, e.g. living room or light.", text: $entityFilter)
                     .textFieldStyle(.roundedBorder)
                     .focused($searchFocused)
                     .onAppear {
@@ -1220,19 +1206,19 @@ struct SettingsView: View {
                 }
                 Button { ha.fetchEntities() } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless)
-                    .help("Entiteiten opnieuw ophalen")
+                    .help("Reload entities")
             }
 
             if ha.available.isEmpty {
                 note(ha.tokenSaved
-                     ? "Nog geen entiteiten geladen. Controleer de verbinding hierboven en klik op vernieuwen."
-                     : "Sla eerst een token op om te kunnen zoeken.")
+                     ? "No entities loaded yet. Check the connection above and click refresh."
+                     : "Save a token first to search.")
             } else if entityFilter.trimmingCharacters(in: .whitespaces).isEmpty {
-                note("Typ om te zoeken in \(ha.available.count) entiteiten.")
+                note("Type to search \(ha.available.count) entities.")
             } else {
                 let found = searchResults
                 if found.items.isEmpty {
-                    note("Geen resultaten.")
+                    note("No results.")
                 }
                 ForEach(found.items) { e in
                     HStack(spacing: 8) {
@@ -1247,43 +1233,43 @@ struct SettingsView: View {
                         Toggle(isOn: ha.dockBinding(e)) { Text("Dock") }
                             .toggleStyle(.button)
                         if e.domain == "light" {
-                            Toggle(isOn: ha.lightBinding(e.id)) { Text("Thema") }
+                            Toggle(isOn: ha.lightBinding(e.id)) { Text("Theme") }
                                 .toggleStyle(.button)
                         }
                         if e.domain == "scene" {
-                            Toggle(isOn: ha.sceneBinding(e.id)) { Text("Thema-scène") }
+                            Toggle(isOn: ha.sceneBinding(e.id)) { Text("Theme scene") }
                                 .toggleStyle(.button)
                         }
                     }
                     .controlSize(.small)
                 }
                 if found.more > 0 {
-                    note("Nog \(found.more) resultaten. Maak je zoekopdracht specifieker.")
+                    note("\(found.more) more results. Make your search more specific.")
                 }
             }
         } header: {
-            sectionHeader("Zoek entiteiten", "magnifyingglass")
+            sectionHeader("Search entities", "magnifyingglass")
         }
 
         Section {
-            Toggle("Lampen en scène aanpassen bij een themawissel", isOn: $ha.config.syncTheme)
-            Picker("Kleur voor de lampen", selection: $ha.config.themeColor) {
+            Toggle("Update lights and scene on theme change", isOn: $ha.config.syncTheme)
+            Picker("Light color", selection: $ha.config.themeColor) {
                 ForEach(HAThemeColor.allCases) { Text($0.label).tag($0) }
             }
-            slider("Helderheid (%)", $ha.config.themeBrightness, 5...100)
-            note("Gekozen lampen: \(ha.config.themeLights.count)"
-                 + (ha.config.themeScene.isEmpty ? "" : ", scène: \(ha.config.themeScene)"))
-            Button("Test: stuur dit thema naar de lampen") {
+            slider("Brightness (%)", $ha.config.themeBrightness, 5...100)
+            note("Chosen lights: \(ha.config.themeLights.count)"
+                 + (ha.config.themeScene.isEmpty ? "" : ", scene: \(ha.config.themeScene)"))
+            Button("Test: send this theme to the lights") {
                 ha.applyTheme(store.theme, force: true)
             }
         } header: {
-            sectionHeader("Lampen volgen het thema", "lightbulb")
+            sectionHeader("Lights follow the theme", "lightbulb")
         }
     }
 
-    // MARK: Hulpjes
+    // MARK: Helpers
 
-    /// Alle woorden uit de zoekopdracht moeten in de naam of het id voorkomen.
+    /// Every word of the query must appear in the name or the id.
     private var searchResults: (items: [HAEntity], more: Int) {
         let words = entityFilter.lowercased().split(separator: " ").map(String.init)
         guard !words.isEmpty else { return ([], 0) }
@@ -1313,7 +1299,7 @@ struct SettingsView: View {
             Button(action: remove) { Image(systemName: "minus.circle.fill") }
                 .buttonStyle(.borderless)
                 .foregroundStyle(.secondary)
-                .help("Verwijderen")
+                .help("Remove")
         }
     }
 
@@ -1339,7 +1325,7 @@ struct SettingsView: View {
         Text(text).font(.caption).foregroundStyle(.secondary)
     }
 
-    /// Schuif met een invulveld: de waarde mag ook buiten het bereik van de schuif getypt worden.
+    /// Slider with an input box: values outside the slider range can be typed.
     private func slider(_ title: String, _ value: Binding<Double>, _ range: ClosedRange<Double>,
                         decimals: Int = 0) -> some View {
         HStack {
@@ -1355,7 +1341,7 @@ struct SettingsView: View {
     }
 }
 
-/// Rij in de themalijst: klein voorbeeld van het thema met naam en stijl.
+/// Row in the theme list: small preview of the theme with name and style.
 struct ThemeRow: View {
     let theme: DockTheme
 
@@ -1375,8 +1361,8 @@ struct ThemeRow: View {
     }
 
     private var subtitle: String {
-        if !theme.showBackground { return "Alleen iconen" }
-        let fill = theme.useBlur ? "glas" : (theme.useGradient ? "verloop" : "solide")
+        if !theme.showBackground { return "Icons only" }
+        let fill = theme.useBlur ? "glass" : (theme.useGradient ? "gradient" : "solid")
         return "\(theme.shape.label.lowercased()) · \(fill)"
     }
 

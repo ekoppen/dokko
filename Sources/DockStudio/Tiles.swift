@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-// MARK: Modellen
+// MARK: Models
 
 enum TileSide: String, Codable, CaseIterable { case left, right }
 
@@ -11,21 +11,21 @@ enum TileKind: String, Codable, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .ha: return "Home Assistant"
-        case .shell: return "Shell-commando"
+        case .shell: return "Shell command"
         case .http: return "URL (JSON)"
-        case .vpn: return "VPN-status"
-        case .system: return "Systeem"
-        case .claude: return "Claude-verbruik"
-        case .clock: return "Klok"
-        case .weather: return "Weer"
-        case .button: return "Knop (alleen actie)"
+        case .vpn: return "VPN status"
+        case .system: return "System"
+        case .claude: return "Claude usage"
+        case .clock: return "Clock"
+        case .weather: return "Weather"
+        case .button: return "Button (action only)"
         }
     }
-    /// Bronnen met een eenheid en een instelbare ring.
+    /// Sources with a unit and an adjustable ring.
     var hasNumericValue: Bool { self == .ha || self == .shell || self == .http }
-    /// Bronnen waarbij de gebruiker de weergave (waarde/ring/status) kiest.
+    /// Sources where the user picks the display (value/ring/status).
     var choosesDisplay: Bool { !(self == .clock || self == .weather || self == .button) }
-    /// Bronnen die periodiek worden opgehaald.
+    /// Sources that are fetched periodically.
     var hasInterval: Bool { !(self == .clock || self == .button) }
 }
 
@@ -34,25 +34,25 @@ enum TileAction: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .none: return "Niets"
-        case .folder: return "Map of bestand openen"
-        case .server: return "Serveradres openen (smb://…)"
-        case .url: return "Webadres openen"
-        case .shell: return "Shell-commando uitvoeren"
-        case .ha: return "Home Assistant-actie"
-        case .goTo: return "Invoerveld: ga naar map"
-        case .connect: return "Invoerveld: verbind met server"
+        case .none: return "Nothing"
+        case .folder: return "Open folder or file"
+        case .server: return "Open server address (smb://…)"
+        case .url: return "Open web address"
+        case .shell: return "Run shell command"
+        case .ha: return "Home Assistant action"
+        case .goTo: return "Input field: go to folder"
+        case .connect: return "Input field: connect to server"
         }
     }
     var placeholder: String {
         switch self {
         case .none: return ""
-        case .folder: return "~/Downloads of /Volumes/DATA/dev"
+        case .folder: return "~/Downloads or /Volumes/DATA/dev"
         case .server: return "smb://nas.local/share"
-        case .url: return "https://home.example.nl"
+        case .url: return "https://home.example.com"
         case .shell: return "open -a Terminal"
-        case .ha: return "script.film_avond of light.woonkamer"
-        case .goTo: return "~/Documents of /Volumes/DATA"
+        case .ha: return "script.movie_night or light.living_room"
+        case .goTo: return "~/Documents or /Volumes/DATA"
         case .connect: return "smb://nas.local/share"
         }
     }
@@ -65,9 +65,9 @@ enum SystemMetric: String, Codable, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .cpu: return "Processor"
-        case .memory: return "Geheugen in gebruik"
-        case .battery: return "Accu"
-        case .disk: return "Schijf in gebruik"
+        case .memory: return "Memory in use"
+        case .battery: return "Battery"
+        case .disk: return "Disk in use"
         }
     }
 }
@@ -79,7 +79,7 @@ private extension KeyedDecodingContainer {
 
 struct TileConfig: Codable, Identifiable, Equatable {
     var id = UUID()
-    var title = "Tegel"
+    var title = "Tile"
     var kind: TileKind = .ha
     var side: TileSide = .right
     var symbol = "gauge.medium"
@@ -91,16 +91,16 @@ struct TileConfig: Codable, Identifiable, Equatable {
     var metric: SystemMetric = .cpu
     var period: ClaudePeriod = .day
     var unit = ""
-    var lo = 0.0                    // ondergrens voor de ring
-    var hi = 100.0                  // bovengrens (bij Claude: budget in tokens, 0 = geen ring)
+    var lo = 0.0                    // lower bound for the ring
+    var hi = 100.0                  // upper bound (for Claude: budget in tokens, 0 = no ring)
     var interval = 30.0
     var color: RGBA? = nil
-    var action: TileAction = .none  // wat een klik doet
+    var action: TileAction = .none  // what a click does
     var actionTarget = ""
-    var timezone = ""               // klok: leeg = lokale tijd
-    var place = ""                  // weer: plaatsnaam
-    var edge = false                // tegen de schermrand i.p.v. naast de dock
-    var hotkey: HotKey? = nil       // sneltoets die hetzelfde doet als een klik
+    var timezone = ""               // clock: empty = local time
+    var place = ""                  // weather: place name
+    var edge = false                // at the screen edge instead of next to the dock
+    var hotkey: HotKey? = nil       // hotkey that does the same as a click
 
     enum CodingKeys: String, CodingKey {
         case id, title, kind, side, symbol, display, entity, command, url, jsonPath
@@ -112,7 +112,7 @@ struct TileConfig: Codable, Identifiable, Equatable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = c.get(.id, UUID())
-        title = c.get(.title, "Tegel")
+        title = c.get(.title, "Tile")
         kind = c.get(.kind, TileKind.ha)
         side = c.get(.side, TileSide.right)
         symbol = c.get(.symbol, "gauge.medium")
@@ -141,7 +141,7 @@ struct TileValue: Equatable {
     var text: String
     var fraction: Double? = nil
     var ok: Bool? = nil
-    var symbol: String? = nil       // bron mag het symbool bepalen (weer)
+    var symbol: String? = nil       // source may set the symbol (weather)
 
     static func number(_ v: Double, unit: String, lo: Double, hi: Double) -> TileValue {
         let s = v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v)
@@ -154,8 +154,8 @@ struct TileValue: Equatable {
             return number(v, unit: unit, lo: lo, hi: hi)
         }
         let on = ["on", "open", "unlocked", "playing", "home", "printing", "heat", "cool", "true"]
-        let names = ["on": "Aan", "off": "Uit", "unavailable": "n.b.", "unknown": "?", "home": "Thuis",
-                     "not_home": "Weg", "open": "Open", "closed": "Dicht", "true": "Ja", "false": "Nee"]
+        let names = ["on": "On", "off": "Off", "unavailable": "n/a", "unknown": "?", "home": "Home",
+                     "not_home": "Away", "open": "Open", "closed": "Closed", "true": "Yes", "false": "No"]
         return TileValue(text: names[raw.lowercased()] ?? raw.prefix(1).uppercased() + raw.dropFirst(),
                          fraction: nil, ok: on.contains(raw.lowercased()))
     }
@@ -164,7 +164,7 @@ struct TileValue: Equatable {
         if let n = v as? NSNumber {
             if CFGetTypeID(n) == CFBooleanGetTypeID() {
                 let b = n.boolValue
-                return TileValue(text: b ? "Aan" : "Uit", fraction: nil, ok: b)
+                return TileValue(text: b ? "On" : "Off", fraction: nil, ok: b)
             }
             return number(n.doubleValue, unit: unit, lo: lo, hi: hi)
         }
@@ -173,7 +173,7 @@ struct TileValue: Equatable {
     }
 }
 
-/// Live waarden van de tegels (apart, zodat een nieuwe meting het dock-venster niet opnieuw indeelt).
+/// Live tile values (kept separate so a new reading doesn't re-layout the dock window).
 final class TileData: ObservableObject {
     static let shared = TileData()
     @Published var values: [UUID: TileValue] = [:]
@@ -186,10 +186,10 @@ final class TileStore: ObservableObject {
     static let defaultGap = 12.0
 
     @Published var tiles: [TileConfig] { didSet { save(); registerHotKeys() } }
-    /// Afstand tussen dock en tegels, per kant.
+    /// Distance between dock and tiles, per side.
     @Published var gapLeft: Double { didSet { save() } }
     @Published var gapRight: Double { didSet { save() } }
-    /// Afstand van randtegels tot de schermrand, per kant (nil = zelfde als de afstand tot de onderrand).
+    /// Distance from edge tiles to the screen edge, per side (nil = same as the distance to the bottom edge).
     @Published var edgeLeft: Double? { didSet { save() } }
     @Published var edgeRight: Double? { didSet { save() } }
     @Published var enabled: Bool { didSet { save(); registerHotKeys() } }
@@ -253,7 +253,7 @@ final class TileStore: ObservableObject {
         }
     }
 
-    // Geometrie
+    // Geometry
 
     func tiles(on side: TileSide, edge: Bool = false) -> [TileConfig] {
         tiles.filter { $0.side == side && $0.edge == edge }
@@ -276,12 +276,12 @@ final class TileStore: ObservableObject {
 
     func gap(_ side: TileSide) -> CGFloat { CGFloat(max(side == .left ? gapLeft : gapRight, 0)) }
 
-    /// Afstand van de randtegels tot de schermrand.
+    /// Distance from the edge tiles to the screen edge.
     func edgeMargin(_ side: TileSide, main t: DockTheme) -> CGFloat {
         CGFloat(max((side == .left ? edgeLeft : edgeRight) ?? t.bottomMargin, 0))
     }
 
-    /// Extra breedte aan weerszijden van de hoofd-dock (het venster blijft symmetrisch).
+    /// Extra width on both sides of the main dock (the window stays symmetric).
     func sideExtent(main t: DockTheme) -> CGFloat {
         TileSide.allCases.map { s -> CGFloat in
             let w = sideWidth(s, main: t)
@@ -289,7 +289,7 @@ final class TileStore: ObservableObject {
         }.max() ?? 0
     }
 
-    // Waarden
+    // Values
 
     func value(for t: TileConfig) -> TileValue {
         if t.kind == .clock || t.kind == .button { return TileValue(text: "") }
@@ -332,7 +332,7 @@ final class TileStore: ObservableObject {
         }
     }
 
-    // Acties
+    // Actions
 
     func perform(_ t: TileConfig) {
         if t.action == .goTo || t.action == .connect { InputPopup.shared.show(t); return }
@@ -356,12 +356,12 @@ final class TileStore: ObservableObject {
         }
     }
 
-    /// Heeft deze kant minstens één tegel die op een klik reageert?
+    /// Does this side have at least one tile that responds to a click?
     func hasActions(on side: TileSide, edge: Bool = false) -> Bool {
         enabled && tiles(on: side, edge: edge).contains { $0.action != .none }
     }
 
-    // Voorbeeldtegels
+    // Preset tiles
 
     enum Preset { case printer, vpn, claude, cpu, battery, command, url, clock, weather, folder, server, goTo, connect }
 
@@ -377,16 +377,16 @@ final class TileStore: ObservableObject {
         case .cpu:
             t.title = "CPU"; t.kind = .system; t.metric = .cpu; t.symbol = "cpu"; t.display = .ring; t.interval = 10
         case .battery:
-            t.title = "Accu"; t.kind = .system; t.metric = .battery; t.symbol = "battery.75percent"
+            t.title = "Battery"; t.kind = .system; t.metric = .battery; t.symbol = "battery.75percent"
             t.display = .ring; t.interval = 60
         case .command:
-            t.title = "Commando"; t.kind = .shell; t.symbol = "terminal.fill"
+            t.title = "Command"; t.kind = .shell; t.symbol = "terminal.fill"
         case .url:
             t.title = "URL"; t.kind = .http; t.symbol = "network"
         case .clock:
-            t.title = "Klok"; t.kind = .clock; t.symbol = "clock"
+            t.title = "Clock"; t.kind = .clock; t.symbol = "clock"
         case .weather:
-            t.title = "Weer"; t.kind = .weather; t.symbol = "cloud.sun.fill"; t.display = .value; t.interval = 600
+            t.title = "Weather"; t.kind = .weather; t.symbol = "cloud.sun.fill"; t.display = .value; t.interval = 600
         case .folder:
             t.title = "Downloads"; t.kind = .button; t.symbol = "folder.fill"
             t.action = .folder; t.actionTarget = "~/Downloads"
@@ -394,10 +394,10 @@ final class TileStore: ObservableObject {
             t.title = "Server"; t.kind = .button; t.symbol = "externaldrive.connected.to.line.below.fill"
             t.action = .server; t.actionTarget = "smb://"
         case .goTo:
-            t.title = "Ga naar"; t.kind = .button; t.symbol = "folder.badge.gearshape"
+            t.title = "Go to"; t.kind = .button; t.symbol = "folder.badge.gearshape"
             t.action = .goTo; t.actionTarget = "~/"
         case .connect:
-            t.title = "Verbind"; t.kind = .button; t.symbol = "server.rack"
+            t.title = "Connect"; t.kind = .button; t.symbol = "server.rack"
             t.action = .connect; t.actionTarget = "smb://"
         }
         tiles.append(t)
@@ -406,7 +406,7 @@ final class TileStore: ObservableObject {
 
     func move(_ id: UUID, by offset: Int) {
         guard let i = tiles.firstIndex(where: { $0.id == id }) else { return }
-        // Verplaats binnen dezelfde kant
+        // Move within the same side
         let side = tiles[i].side
         let edge = tiles[i].edge
         let same = tiles.indices.filter { tiles[$0].side == side && tiles[$0].edge == edge }
@@ -415,7 +415,7 @@ final class TileStore: ObservableObject {
     }
 }
 
-// MARK: Bronnen
+// MARK: Sources
 
 enum TileProviders {
     static func compute(_ t: TileConfig, token: String?) async -> TileValue? {
@@ -431,7 +431,7 @@ enum TileProviders {
         }
     }
 
-    // Weer via Open-Meteo (gratis, geen sleutel)
+    // Weather via Open-Meteo (free, no key)
 
     private static let geoLock = NSLock()
     private static var geoCache: [String: [Double]] = [:]
@@ -469,17 +469,17 @@ enum TileProviders {
 
     static func weather(_ t: TileConfig) async -> TileValue? {
         let place = t.place.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !place.isEmpty else { return TileValue(text: "plaats?") }
+        guard !place.isEmpty else { return TileValue(text: "place?") }
         let key = place.lowercased()
         var coord = cachedCoord(key)
         if coord == nil {
             var c = URLComponents(string: "https://geocoding-api.open-meteo.com/v1/search")!
             c.queryItems = [URLQueryItem(name: "name", value: place), URLQueryItem(name: "count", value: "1"),
-                            URLQueryItem(name: "language", value: "nl"), URLQueryItem(name: "format", value: "json")]
+                            URLQueryItem(name: "language", value: "en"), URLQueryItem(name: "format", value: "json")]
             guard let url = c.url, let obj = await json(url),
                   let r = (obj["results"] as? [[String: Any]])?.first,
                   let lat = (r["latitude"] as? NSNumber)?.doubleValue,
-                  let lon = (r["longitude"] as? NSNumber)?.doubleValue else { return TileValue(text: "onbekend") }
+                  let lon = (r["longitude"] as? NSNumber)?.doubleValue else { return TileValue(text: "unknown") }
             coord = [lat, lon]
             storeCoord(key, [lat, lon])
         }
@@ -490,7 +490,7 @@ enum TileProviders {
                         URLQueryItem(name: "current", value: "temperature_2m,weather_code,is_day")]
         guard let url = c.url, let obj = await json(url),
               let cur = obj["current"] as? [String: Any],
-              let temp = (cur["temperature_2m"] as? NSNumber)?.doubleValue else { return TileValue(text: "fout") }
+              let temp = (cur["temperature_2m"] as? NSNumber)?.doubleValue else { return TileValue(text: "error") }
         let code = (cur["weather_code"] as? NSNumber)?.intValue ?? 3
         let day = ((cur["is_day"] as? NSNumber)?.intValue ?? 1) == 1
         return TileValue(text: "\(Int(temp.rounded()))°", fraction: nil, ok: nil,
@@ -513,10 +513,10 @@ enum TileProviders {
         return String(data: data, encoding: .utf8)
     }
 
-    /// Eerste regel is de tekst. "tekst|42" voegt een voortgang van 0-100 toe voor de ring.
+    /// The first line is the text. "text|42" adds a 0-100 progress for the ring.
     static func shellValue(_ t: TileConfig) -> TileValue {
         guard !t.command.isEmpty else { return TileValue(text: "cmd?") }
-        guard let out = shell(t.command) else { return TileValue(text: "fout") }
+        guard let out = shell(t.command) else { return TileValue(text: "error") }
         let line = out.split(separator: "\n").first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""
         if line.isEmpty { return TileValue(text: "–") }
         if let bar = line.lastIndex(of: "|"), let pct = Double(line[line.index(after: bar)...]
@@ -532,7 +532,7 @@ enum TileProviders {
         var req = URLRequest(url: url, timeoutInterval: 10)
         if let token, !token.isEmpty { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         guard let (data, resp) = try? await URLSession.shared.data(for: req),
-              ((resp as? HTTPURLResponse)?.statusCode ?? 0) < 300 else { return TileValue(text: "fout") }
+              ((resp as? HTTPURLResponse)?.statusCode ?? 0) < 300 else { return TileValue(text: "error") }
         let obj = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
         var cur: Any? = obj
         for part in t.jsonPath.split(separator: ".").map(String.init) {
@@ -562,7 +562,7 @@ enum TileProviders {
             }
             if name.hasPrefix("utun"), hasV4 { connected = true }
         }
-        return TileValue(text: connected ? "Aan" : "Uit", fraction: nil, ok: connected)
+        return TileValue(text: connected ? "On" : "Off", fraction: nil, ok: connected)
     }
 
     private static func match(_ pattern: String, in text: String) -> Double? {
@@ -607,12 +607,12 @@ enum TileProviders {
         return String(Int(v))
     }
 
-    /// Telt tokens (invoer + uitvoer + cache-aanmaak) uit de lokale Claude Code-logs.
+    /// Counts tokens (input + output + cache creation) from the local Claude Code logs.
     static func claude(_ t: TileConfig) -> TileValue {
         let fm = FileManager.default
         let root = fm.homeDirectoryForCurrentUser.appendingPathComponent(".claude/projects")
         guard let en = fm.enumerator(at: root, includingPropertiesForKeys: [.contentModificationDateKey]) else {
-            return TileValue(text: "geen logs")
+            return TileValue(text: "no logs")
         }
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
@@ -648,7 +648,7 @@ enum TileProviders {
     }
 }
 
-// MARK: Weergave
+// MARK: Display
 
 struct TilesBar: View {
     let side: TileSide
@@ -781,7 +781,7 @@ struct TileView: View {
 }
 
 
-/// Klok met tijd en datum (of plaatsnaam bij een andere tijdzone).
+/// Clock with time and date (or the place name for another time zone).
 struct ClockTileContent: View {
     let tile: TileConfig
     let size: CGFloat
@@ -789,7 +789,7 @@ struct ClockTileContent: View {
 
     private func text(_ date: Date, _ format: String, _ tz: TimeZone) -> String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "nl_NL")
+        f.locale = Locale.current
         f.timeZone = tz
         f.dateFormat = format
         return f.string(from: date)
@@ -816,12 +816,12 @@ struct ClockTileContent: View {
 }
 
 
-// MARK: Tegels tegen de schermrand
+// MARK: Tiles at the screen edge
 
 enum EdgeLayout {
-    /// Afstand tot de onderrand (zelfde waarde als bij de dock).
+    /// Distance to the bottom edge (same value as for the dock).
     static func margin(_ t: DockTheme) -> CGFloat { max(CGFloat(t.bottomMargin), 0) }
-    /// Afstand tot de zijkant van het scherm (instelbaar per kant).
+    /// Distance to the side of the screen (adjustable per side).
     static func sideMargin(_ side: TileSide, _ t: DockTheme) -> CGFloat {
         TileStore.shared.edgeMargin(side, main: t)
     }
@@ -831,7 +831,7 @@ enum EdgeLayout {
                height: DockLayout.barHeight(t) + margin(t) + CGFloat(t.shadowRadius) + 12)
     }
 
-    /// De zichtbare balk in schermcoördinaten (AppKit, y omhoog).
+    /// The visible bar in screen coordinates (AppKit, y up).
     static func barRect(_ side: TileSide, theme t: DockTheme, barWidth w: CGFloat, screen: NSScreen) -> NSRect {
         let m = sideMargin(side, t)
         let x = side == .left ? screen.frame.minX + m : screen.frame.maxX - m - w

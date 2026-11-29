@@ -1,30 +1,30 @@
 import Foundation
 
-/// Voert scripts uit uit ~/.config/dockstudio/hooks bij een themawissel.
-/// Alleen uitvoerbare bestanden (chmod +x) worden gestart, op alfabetische volgorde.
+/// Runs scripts from ~/.config/dockstudio/hooks when the theme changes.
+/// Only executable files (chmod +x) are run, in alphabetical order.
 enum HookRunner {
     static var folder: URL {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".config/dockstudio/hooks", isDirectory: true)
     }
 
-    /// Maakt de map aan met een (niet-uitvoerbaar) voorbeeldscript.
+    /// Creates the folder with a (non-executable) example script.
     static func ensureFolder() {
         let fm = FileManager.default
         try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
-        let example = folder.appendingPathComponent("00-voorbeeld.sh")
+        let example = folder.appendingPathComponent("00-example.sh")
         if !fm.fileExists(atPath: example.path) {
             let text = """
             #!/bin/bash
-            # Voorbeeld-hook. Maak uitvoerbaar met: chmod +x 00-voorbeeld.sh
-            # Wordt gestart bij elke themawissel, met deze variabelen:
-            #   DOCKSTUDIO_THEME      naam van het thema
-            #   DOCKSTUDIO_BG         achtergrondkleur   (#rrggbb)
-            #   DOCKSTUDIO_SURFACE    vlakkleur
-            #   DOCKSTUDIO_FG         voorgrondkleur
-            #   DOCKSTUDIO_ACCENT     accentkleur
-            #   DOCKSTUDIO_SECONDARY  tweede accentkleur
-            #   DOCKSTUDIO_WALLPAPER  pad naar het wallpaper (alleen bij wallpaper volgen)
+            # Example hook. Make it executable with: chmod +x 00-example.sh
+            # Runs on every theme change, with these variables:
+            #   DOCKSTUDIO_THEME      theme name
+            #   DOCKSTUDIO_BG         background color   (#rrggbb)
+            #   DOCKSTUDIO_SURFACE    surface color
+            #   DOCKSTUDIO_FG         foreground color
+            #   DOCKSTUDIO_ACCENT     accent color
+            #   DOCKSTUDIO_SECONDARY  secondary accent color
+            #   DOCKSTUDIO_WALLPAPER  path to the wallpaper (only when following the wallpaper)
 
             echo "$(date): $DOCKSTUDIO_THEME accent=$DOCKSTUDIO_ACCENT" >> /tmp/dockstudio-hook.log
             """
@@ -70,7 +70,7 @@ enum HookRunner {
 }
 
 extension DockTheme {
-    /// Het palet van dit thema; zonder opgeslagen palet afgeleid uit de themakleuren.
+    /// This theme's palette; derived from the theme colors if none is stored.
     var effectivePalette: Palette {
         if let p = palette { return p }
         return Palette(background: colorA.hex,

@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// Kleur die we kunnen opslaan (SwiftUI Color is niet Codable).
+/// A color we can store (SwiftUI Color isn't Codable).
 struct RGBA: Codable, Equatable {
     var r: Double
     var g: Double
@@ -28,10 +28,10 @@ enum DockShape: String, Codable, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .rounded: return "Afgerond"
+        case .rounded: return "Rounded"
         case .capsule: return "Capsule"
-        case .rectangle: return "Rechthoek"
-        case .cutCorner: return "Afgeschuind"
+        case .rectangle: return "Rectangle"
+        case .cutCorner: return "Cut corners"
         }
     }
 }
@@ -43,9 +43,9 @@ enum IconShape: String, Codable, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .original: return "Origineel"
-        case .rounded: return "Afgerond vierkant"
-        case .circle: return "Cirkel"
+        case .original: return "Original"
+        case .rounded: return "Rounded square"
+        case .circle: return "Circle"
         }
     }
 
@@ -58,7 +58,7 @@ enum IconShape: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// Rechthoek met afgeschuinde hoeken.
+/// Rectangle with cut corners.
 struct CutCornerShape: Shape {
     var cut: CGFloat
 
@@ -111,7 +111,7 @@ struct DockTheme: Codable, Identifiable, Equatable {
     var launchBounce: Bool = true
     var fadeDuration: Double = 0.2
 
-    // Achtergrond en hover-effecten
+    // Background and hover effects
     var showBackground: Bool = true
     var iconShadow: Double = 0
     var glowEnabled: Bool = false
@@ -122,12 +122,12 @@ struct DockTheme: Codable, Identifiable, Equatable {
     var dimAmount: Double = 0.55
     var dimDesaturate: Bool = false
 
-    /// Palet waaruit dit thema is afgeleid (voor hooks)
+    /// Palette this theme was derived from (for hooks)
     var palette: Palette? = nil
 
-    // Positie
+    // Position
     var offsetX: Double = 0
-    var fixedWidth: Double = 0      // 0 = breedte volgt de inhoud; anders vaste breedte met scrollen
+    var fixedWidth: Double = 0      // 0 = width follows content; otherwise fixed width with scrolling
 
     enum CodingKeys: String, CodingKey {
         case id, name, shape, cornerRadius, colorA, useGradient, colorB, useBlur, borderColor, borderWidth, shadowRadius, iconSize, spacing, paddingTop, paddingBottom, paddingLeft, paddingRight, magnification, magnificationRange, bottomMargin, indicatorColor, iconShape, iconBackgroundEnabled, iconBackgroundColor, iconInset, showLabels, animResponse, animDamping, launchBounce, fadeDuration, showBackground, iconShadow, glowEnabled, glowColor, glowSize, glowIntensity, dimOthers, dimAmount, dimDesaturate, palette, offsetX, fixedWidth
@@ -138,11 +138,11 @@ struct DockTheme: Codable, Identifiable, Equatable {
         self.name = name
     }
 
-    /// Tolerant: ontbrekende velden (uit oudere versies/bestanden) krijgen een standaardwaarde.
+    /// Lenient: missing fields (from older versions/files) get a default value.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = (try? c.decode(UUID.self, forKey: .id)) ?? UUID()
-        name = (try? c.decode(String.self, forKey: .name)) ?? "Thema"
+        name = (try? c.decode(String.self, forKey: .name)) ?? "Theme"
         if let v = try? c.decode(DockShape.self, forKey: .shape) { shape = v }
         if let v = try? c.decode(Double.self, forKey: .cornerRadius) { cornerRadius = v }
         if let v = try? c.decode(RGBA.self, forKey: .colorA) { colorA = v }
@@ -202,10 +202,10 @@ enum Presets {
 
     static var all: [DockTheme] {
         [
-            DockTheme(id: id(1), name: "Glas"),
+            DockTheme(id: id(1), name: "Glass"),
 
             {
-                var t = DockTheme(id: id(2), name: "Middernacht")
+                var t = DockTheme(id: id(2), name: "Midnight")
                 t.shape = .rounded
                 t.cornerRadius = 28
                 t.colorA = RGBA(0.05, 0.08, 0.25, 0.9)
@@ -255,7 +255,7 @@ enum Presets {
             }(),
 
             {
-                var t = DockTheme(id: id(5), name: "Zacht roze")
+                var t = DockTheme(id: id(5), name: "Soft pink")
                 t.shape = .capsule
                 t.colorA = RGBA(1, 0.8, 0.88, 0.85)
                 t.useBlur = true
@@ -271,7 +271,7 @@ enum Presets {
             }(),
 
             {
-                var t = DockTheme(id: id(6), name: "Strak donker")
+                var t = DockTheme(id: id(6), name: "Sleek dark")
                 t.shape = .rectangle
                 t.colorA = RGBA(0.08, 0.08, 0.09, 0.95)
                 t.useBlur = false
@@ -288,7 +288,7 @@ enum Presets {
             }(),
 
             {
-                var t = DockTheme(id: id(7), name: "Alleen iconen")
+                var t = DockTheme(id: id(7), name: "Icons only")
                 t.showBackground = false
                 t.iconShadow = 8
                 t.glowEnabled = true

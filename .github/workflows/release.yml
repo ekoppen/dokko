@@ -1,7 +1,7 @@
 name: Release
 
-# Bouwt Dokko.app op een Mac-server en zet de zip bij de release.
-# Start door een tag te pushen, bijvoorbeeld: git tag v1.0 && git push origin v1.0
+# Builds Dokko.app on a macOS runner and attaches the zip to the release.
+# Triggered by pushing a tag, for example: git tag v1.0 && git push origin v1.0
 on:
   push:
     tags: ["v*"]
@@ -16,30 +16,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Toon toolchain
+      - name: Show toolchain
         run: |
           xcodebuild -version
           swift --version
 
-      - name: Bouw Dokko.app
+      - name: Build Dokko.app
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           [ "${GITHUB_REF_TYPE}" = "tag" ] || VERSION="0.0.0-dev"
           ./build-app.sh "$VERSION"
 
-      - name: Maak zip
+      - name: Create zip
         run: |
           NAME="Dokko-${GITHUB_REF_NAME}-macos-$(uname -m).zip"
           ditto -c -k --keepParent Dokko.app "$NAME"
           echo "ASSET=$NAME" >> "$GITHUB_ENV"
 
-      - name: Bewaar als artifact
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: Dokko-app
           path: ${{ env.ASSET }}
 
-      - name: Maak GitHub-release
+      - name: Create GitHub release
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

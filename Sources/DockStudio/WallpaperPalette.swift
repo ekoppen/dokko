@@ -1,6 +1,6 @@
 import AppKit
 
-/// Haalt een kleurenpalet uit een afbeelding (k-means op een klein formaat).
+/// Extracts a color palette from an image (k-means on a small thumbnail).
 enum WallpaperPalette {
     static func currentWallpaperURL() -> URL? {
         guard let screen = NSScreen.screens.first else { return nil }
@@ -31,7 +31,7 @@ enum WallpaperPalette {
         }
         guard pixels.count > 50 else { return nil }
 
-        // k-means met vaste, op helderheid gespreide startpunten (deterministisch)
+        // k-means with fixed starting points spread by brightness (deterministic)
         let k = 6
         let sorted = pixels.sorted { lum($0) < lum($1) }
         var centers = (0..<k).map { sorted[(2 * $0 + 1) * sorted.count / (2 * k)] }
@@ -62,7 +62,7 @@ enum WallpaperPalette {
             .map { (c: centers[$0], share: Double(counts[$0]) / total) }
         guard !cl.isEmpty else { return nil }
 
-        // Achtergrond: donkerste grote cluster. Voorgrond: lichtste cluster.
+        // Background: darkest large cluster. Foreground: lightest cluster.
         let bgC = (cl.filter { $0.share >= 0.04 }.min { lum($0.c) < lum($1.c) } ?? cl[0]).c
         var fgC = (cl.filter { $0.share >= 0.01 }.max { lum($0.c) < lum($1.c) } ?? cl[0]).c
         if lum(fgC) - lum(bgC) < 0.45 {
@@ -70,7 +70,7 @@ enum WallpaperPalette {
         }
         let surfaceC = bgC + (fgC - bgC) * 0.12
 
-        // Accent: levendig en veel voorkomend. Secundair: andere tint.
+        // Accent: vivid and common. Secondary: a different hue.
         func score(_ e: (c: SIMD3<Double>, share: Double)) -> Double {
             let (_, s, b) = hsb(e.c)
             guard s > 0.25, b > 0.35 else { return 0 }
@@ -117,7 +117,7 @@ enum WallpaperPalette {
     }
 }
 
-/// Volgt het bureaublad en maakt zo nodig automatisch een nieuw thema.
+/// Follows the desktop wallpaper and creates a new theme when needed.
 final class WallpaperWatcher {
     static let shared = WallpaperWatcher()
     private var lastKey = ""
