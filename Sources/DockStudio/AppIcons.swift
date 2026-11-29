@@ -47,6 +47,24 @@ extension DockTheme {
     /// Color for tinting icons and (optionally) tiles: the accent of the theme palette.
     var tintColor: Color { effectivePalette.ac.color }
 
+    /// Puts a whole palette on this theme, keeping its style: every theme color that matches
+    /// a color of the current palette gets the matching new color (alpha is kept).
+    mutating func applyPalette(_ new: Palette) {
+        let old = effectivePalette
+        let map: [(String, String)] = [(old.accent, new.accent), (old.secondary, new.secondary),
+                                       (old.background, new.background), (old.surface, new.surface),
+                                       (old.foreground, new.foreground)]
+        let fields: [WritableKeyPath<DockTheme, RGBA>] =
+            [\.colorA, \.colorB, \.borderColor, \.indicatorColor, \.iconBackgroundColor, \.glowColor]
+        for f in fields {
+            let c = self[keyPath: f]
+            if let hit = map.first(where: { $0.0 == c.hex }) {
+                self[keyPath: f] = RGBA(hex: hit.1).withAlpha(c.a)
+            }
+        }
+        palette = new
+    }
+
     /// Changes one palette color and every theme color that used the old value (alpha is kept),
     /// so the dock follows the palette whatever style the theme was made with.
     mutating func setPaletteColor(_ kp: WritableKeyPath<Palette, String>, to new: RGBA) {

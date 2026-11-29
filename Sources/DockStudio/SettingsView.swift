@@ -423,7 +423,16 @@ struct SettingsView: View {
             ColorPicker("Text", selection: paletteColor(\.foreground), supportsOpacity: false)
             ColorPicker("Accent", selection: paletteColor(\.accent), supportsOpacity: false)
             ColorPicker("Secondary accent", selection: paletteColor(\.secondary), supportsOpacity: false)
-            note("The palette of the active theme. Dock colors that match a palette color change with it. The accent is also used for tinted icons, tiles, Home Assistant lights and hooks.")
+            Menu("Apply palette to this theme") {
+                ForEach(Palettes.all, id: \.name) { np in
+                    Button(np.name) { applyPalette(np.palette) }
+                }
+                if let wp = wallpaperPalette {
+                    Divider()
+                    Button("My wallpaper") { applyPalette(wp) }
+                }
+            }
+            note("The palette of the active theme. Pick a theme on the left for its style, then apply a palette for its colors. Dock colors that match a palette color change with it. The accent is also used for tinted icons, tiles, Home Assistant lights and hooks.")
         } header: {
             sectionHeader("Colors of this theme", "paintpalette")
         }
@@ -779,6 +788,10 @@ struct SettingsView: View {
     private func edgeBinding(_ kp: ReferenceWritableKeyPath<TileStore, Double?>) -> Binding<Double> {
         Binding(get: { tileStore[keyPath: kp] ?? max(store.theme.bottomMargin, 0) },
                 set: { tileStore[keyPath: kp] = $0 })
+    }
+
+    private func applyPalette(_ p: Palette) {
+        if let i = store.selectedIndex { store.themes[i].applyPalette(p) }
     }
 
     private func paletteColor(_ kp: WritableKeyPath<Palette, String>) -> Binding<Color> {
