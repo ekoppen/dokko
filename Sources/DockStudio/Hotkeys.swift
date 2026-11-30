@@ -25,8 +25,10 @@ struct HotKey: Codable, Equatable {
     }
 }
 
-final class HotKeys {
+final class HotKeys: ObservableObject {
     static let shared = HotKeys()
+    /// Labels of hotkeys that could not be registered (already taken by another app, or used twice).
+    @Published private(set) var failed: Set<String> = []
     private var refs: [EventHotKeyRef] = []
     private var actions: [UInt32: () -> Void] = [:]
     private var handlerInstalled = false
@@ -36,6 +38,7 @@ final class HotKeys {
         refs.forEach { UnregisterEventHotKey($0) }
         refs = []
         actions = [:]
+        var failed: Set<String> = []
         installHandler()
         for (i, (key, action)) in list.enumerated() {
             let id = EventHotKeyID(signature: OSType(0x444B4B4F), id: UInt32(i + 1))   // 'DKKO'
@@ -46,8 +49,10 @@ final class HotKeys {
                 actions[id.id] = action
             } else {
                 NSLog("Dokko: hotkey %@ unavailable (error %d)", key.label, status)
+                failed.insert(key.label)
             }
         }
+        self.failed = failed
     }
 
     private func installHandler() {
@@ -68,11 +73,18 @@ final class HotKeys {
 struct HotKeyField: View {
     @Binding var key: HotKey?
     @State private var monitor: Any?
+    @ObservedObject private var hotKeys = HotKeys.shared
 
     var body: some View {
         HStack {
             Text("Hotkey")
             Spacer()
+            if let key, hotKeys.failed.contains(key.label) {
+                Label("Already in use", systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .help("Another app (or another tile) uses this combination. Choose a different one.")
+            }
             Button(monitor != nil ? "Press a key combination…" : (key?.label ?? "Set")) {
                 monitor == nil ? start() : stop()
             }
@@ -109,11 +121,13 @@ final class KeyPanel: NSPanel {
 
 final class InputPopup {
     static let shared = InputPopup()
+    /// Room for the field plus the recent list.
+    static let height: CGFloat = 64 + 6 + CGFloat(Recents.limit) * 32 + 12
     private var panel: KeyPanel?
 
     func show(_ tile: TileConfig) {
         panel?.close()
-        let p = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: 560, height: 64),
+        let p = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: 560, height: Self.height),
                          styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.isOpaque = false
         p.backgroundColor = .clear
@@ -123,7 +137,8 @@ final class InputPopup {
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         p.contentView = NSHostingView(rootView: InputPopupView(tile: tile) { [weak p] in p?.close() })
         if let s = NSScreen.main?.visibleFrame {
-            p.setFrameOrigin(NSPoint(x: s.midX - 280, y: s.minY + s.height * 0.66))
+            // The field sits at the top of the (transparent) panel; the recent list hangs below it.
+            p.setFrameOrigin(NSPoint(x: s.midX - 280, y: s.minY + s.height * 0.66 + 64 - Self.height))
         }
         panel = p
         NSApp.activate(ignoringOtherApps: true)
@@ -151,35 +166,98 @@ private struct InputPopupView: View {
     let close: () -> Void
     @State private var text: String
     @State private var error = false
+    @State private var selected: Int?
+    @State private var keyMonitor: Any?
     @FocusState private var focused: Bool
+    private let initial: String
+    private let recents: [String]
 
     init(tile: TileConfig, close: @escaping () -> Void) {
         self.tile = tile
         self.close = close
+        initial = tile.actionTarget
+        recents = Recents.list(tile.action)
         _text = State(initialValue: tile.actionTarget)
     }
 
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: tile.action == .connect ? "server.rack" : "folder")
-                .font(.system(size: 20))
-                .foregroundColor(.secondary)
-            TextField(tile.action.placeholder, text: $text)
-                .textFieldStyle(.plain)
-                .font(.system(size: 20))
-                .focused($focused)
-                .onSubmit(submit)
-                .onChange(of: text) { _ in error = false }
-        }
-        .padding(.horizontal, 18)
-        .frame(width: 560, height: 64)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(error ? Color.red : .clear, lineWidth: 2))
-        .onAppear { focused = true }
+    /// Recent entries matching what was typed (all of them while the field still holds the preset text).
+    private var matches: [String] {
+        let q = text.trimmingCharacters(in: .whitespaces).lowercased()
+        guard text != initial, !q.isEmpty else { return recents }
+        return recents.filter { $0.lowercased().contains(q) }
     }
 
-    private func submit() {
-        let s = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 12) {
+                Image(systemName: tile.action == .connect ? "server.rack" : "folder")
+                    .font(.system(size: 20))
+                    .foregroundColor(.secondary)
+                TextField(tile.action.placeholder, text: $text)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 20))
+                    .focused($focused)
+                    .onSubmit { submit(selected.flatMap { matches.indices.contains($0) ? matches[$0] : nil } ?? text) }
+                    .onChange(of: text) { _ in error = false; selected = nil }
+            }
+            .padding(.horizontal, 18)
+            .frame(width: 560, height: 64)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(error ? Color.red : .clear, lineWidth: 2))
+
+            if !matches.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(Array(matches.enumerated()), id: \.element) { i, entry in
+                        HStack(spacing: 8) {
+                            Image(systemName: "clock.arrow.circlepath").foregroundColor(.secondary)
+                            Text(entry).lineLimit(1).truncationMode(.middle)
+                            Spacer()
+                        }
+                        .font(.system(size: 14))
+                        .padding(.horizontal, 14)
+                        .frame(height: 32)
+                        .background(RoundedRectangle(cornerRadius: 8)
+                            .fill(i == selected ? Color.accentColor.opacity(0.25) : .clear))
+                        .contentShape(Rectangle())
+                        .onTapGesture { submit(entry) }
+                    }
+                }
+                .padding(6)
+                .frame(width: 560)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+            }
+        }
+        .frame(width: 560, height: InputPopup.height, alignment: .top)
+        .onAppear { focused = true; startKeys() }
+        .onDisappear { if let keyMonitor { NSEvent.removeMonitor(keyMonitor) } }
+    }
+
+    /// Tab completes a path, the arrow keys walk through the recent list.
+    private func startKeys() {
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
+            switch Int(e.keyCode) {
+            case kVK_Tab where tile.action == .goTo:
+                if let done = PathCompletion.complete(text), done != text {
+                    text = done
+                    DispatchQueue.main.async { (NSApp.keyWindow?.firstResponder as? NSTextView)?.moveToEndOfDocument(nil) }
+                } else {
+                    NSSound.beep()
+                }
+                return nil
+            case kVK_DownArrow where !matches.isEmpty:
+                selected = min((selected ?? -1) + 1, matches.count - 1)
+                return nil
+            case kVK_UpArrow where !matches.isEmpty:
+                selected = (selected ?? 0) > 0 ? selected! - 1 : nil
+                return nil
+            default:
+                return e
+            }
+        }
+    }
+
+    private func submit(_ input: String) {
+        let s = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !s.isEmpty else { return }
         var t = tile
         t.actionTarget = s
@@ -190,7 +268,57 @@ private struct InputPopupView: View {
         } else {
             t.action = .server
         }
+        Recents.add(s, for: tile.action)
         TileStore.shared.perform(t)
         close()
+    }
+}
+
+/// The last places opened via an input field, per action.
+enum Recents {
+    static let limit = 8
+    private static func key(_ a: TileAction) -> String { "dockstudio.recent.\(a.rawValue)" }
+
+    static func list(_ a: TileAction) -> [String] {
+        UserDefaults.standard.stringArray(forKey: key(a)) ?? []
+    }
+
+    static func add(_ entry: String, for a: TileAction) {
+        let l = [entry] + list(a).filter { $0 != entry }
+        UserDefaults.standard.set(Array(l.prefix(limit)), forKey: key(a))
+    }
+}
+
+/// Shell-style path completion: one match is completed fully (folders get a "/"),
+/// several matches are completed up to their common part.
+enum PathCompletion {
+    static func complete(_ input: String, fm: FileManager = .default) -> String? {
+        let expanded = (input as NSString).expandingTildeInPath
+        let dir: String, prefix: String
+        if input.hasSuffix("/") || input.isEmpty {
+            dir = input.isEmpty ? "/" : expanded
+            prefix = ""
+        } else {
+            dir = (expanded as NSString).deletingLastPathComponent
+            prefix = (expanded as NSString).lastPathComponent
+        }
+        guard let names = try? fm.contentsOfDirectory(atPath: dir) else { return nil }
+        let hits = names
+            .filter { $0.lowercased().hasPrefix(prefix.lowercased()) && (prefix.hasPrefix(".") || !$0.hasPrefix(".")) }
+            .sorted()
+        guard let first = hits.first else { return nil }
+        var common = first
+        for h in hits.dropFirst() {
+            common = String(zip(common, h).prefix { $0.lowercased() == $1.lowercased() }.map { $0.0 })
+        }
+        guard common.count >= prefix.count else { return nil }
+        // Keep what was typed before the last part (so "~" stays "~").
+        let base = input.hasSuffix("/") || input.isEmpty
+            ? (input.isEmpty ? "/" : input)
+            : String(input.dropLast((input as NSString).lastPathComponent.count))
+        var isDir: ObjCBool = false
+        let full = (dir as NSString).appendingPathComponent(common)
+        let slash = hits.count == 1 && fm.fileExists(atPath: full, isDirectory: &isDir) && isDir.boolValue ? "/" : ""
+        return base + common + slash
     }
 }

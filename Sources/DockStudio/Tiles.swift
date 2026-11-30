@@ -413,6 +413,16 @@ final class TileStore: ObservableObject {
         guard let pos = same.firstIndex(of: i), same.indices.contains(pos + offset) else { return }
         tiles.swapAt(i, same[pos + offset])
     }
+
+    /// Drag and drop in Settings: puts a tile before another one and gives it that tile's place.
+    func move(_ id: UUID, before target: UUID) {
+        guard id != target, let i = tiles.firstIndex(where: { $0.id == id }) else { return }
+        var t = tiles.remove(at: i)
+        guard let j = tiles.firstIndex(where: { $0.id == target }) else { tiles.insert(t, at: i); return }
+        t.side = tiles[j].side
+        t.edge = tiles[j].edge
+        tiles.insert(t, at: j)
+    }
 }
 
 // MARK: Sources

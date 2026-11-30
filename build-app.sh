@@ -5,12 +5,13 @@ set -e
 VERSION="${1:-0.9}"
 cd "$(dirname "$0")"
 
-swift build -c release
+# Universal binary: Apple Silicon and Intel
+swift build -c release --arch arm64 --arch x86_64
 
 APP="Dokko.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
-cp .build/release/Dokko "$APP/Contents/MacOS/Dokko"
+cp .build/apple/Products/Release/Dokko "$APP/Contents/MacOS/Dokko"
 
 # App icon: Resources/AppIcon.png (1024x1024) -> AppIcon.icns
 mkdir -p "$APP/Contents/Resources"

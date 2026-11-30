@@ -106,3 +106,15 @@ struct DockIconImage: View {
         }
     }
 }
+
+extension DockItem {
+    /// The icon as a flat image, with a custom symbol drawn in (for the composite group icon).
+    var renderedIcon: NSImage {
+        guard customSymbol != nil else { return icon }
+        return MainActor.assumeIsolated {
+            let r = ImageRenderer(content: DockIconImage(item: self, theme: ThemeStore.shared.theme, size: 128))
+            r.scale = 2
+            return r.nsImage ?? icon
+        }
+    }
+}

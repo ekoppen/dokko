@@ -268,6 +268,9 @@ struct ItemContextMenu: View {
                 }
             }
             groupMenu
+            if prefs.isInDock(item.id), let desktop = SpaceStore.shared.current {
+                Button("Hide on this desktop") { SpaceStore.shared.setHidden(item.id, true, on: desktop) }
+            }
             if prefs.isInDock(item.id) {
                 Button("Remove from dock") { prefs.unpin(item.id) }
             } else {

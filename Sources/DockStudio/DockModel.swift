@@ -26,6 +26,7 @@ final class DockModel: ObservableObject {
     init() {
         reload()
         DockPrefs.shared.objectWillChange
+            .merge(with: SpaceStore.shared.objectWillChange)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.reload() }
             .store(in: &bag)
@@ -43,9 +44,9 @@ final class DockModel: ObservableObject {
         let runningURLs = Set(running.compactMap { $0.bundleURL?.standardizedFileURL.path })
 
         var urls: [URL] = [URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")]
-        let hiddenPaths = Set(DockPrefs.shared.hidden)
+        let hiddenPaths = Set(DockPrefs.shared.hidden).union(SpaceStore.shared.hiddenHere)
         urls += Self.pinnedAppURLs().filter { !hiddenPaths.contains($0.standardizedFileURL.path) }
-        urls += DockPrefs.shared.extra.map { URL(fileURLWithPath: $0) }
+        urls += DockPrefs.shared.extra.filter { !hiddenPaths.contains($0) }.map { URL(fileURLWithPath: $0) }
         // Apps that only live in a group
         for g in DockPrefs.shared.groups {
             for m in g.members where !m.hasPrefix("ha:") { urls.append(URL(fileURLWithPath: m)) }
@@ -113,7 +114,7 @@ final class DockModel: ObservableObject {
                     grouped.append(DockItem(
                         id: "group:\(g.id.uuidString)", name: g.name,
                         url: URL(fileURLWithPath: "/"),
-                        icon: GroupIcon.make(members: mem.map { $0.icon }),
+                        icon: GroupIcon.make(members: mem.map { $0.renderedIcon }),
                         isRunning: mem.contains { $0.isRunning }, isTrash: false,
                         groupID: g.id, members: mem))
                 } else {

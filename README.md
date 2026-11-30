@@ -10,7 +10,7 @@ it stays out of sight. When Dokko quits, the real Dock is restored.
 
 ## Install
 
-Download the latest `Dokko-vX.Y-macos-arm64.zip` from
+Download the latest `Dokko-vX.Y-macos-universal.zip` from
 [Releases](https://github.com/ekoppen/dokko/releases), unzip it and move `Dokko.app` to
 Applications. The app isn't notarized, so the first time, right-click it and choose **Open**
 (or run `xattr -dr com.apple.quarantine /Applications/Dokko.app`).
@@ -40,7 +40,9 @@ Settings > Behavior.
   server, open a URL, run a command, trigger a Home Assistant action) with an optional global
   hotkey. Icons can be SF Symbols or Material Design Icons (`mdi:name`).
 - **Quick input fields:** "Go to folder" and "Connect to server" tiles open a Spotlight-style
-  input field, also via a hotkey.
+  input field, also via a hotkey. Tab completes paths, and the arrow keys pick a recent place.
+- **Desktops (Spaces):** every desktop can have its own theme and hide apps (Settings > Behavior,
+  or right-click an app > "Hide on this desktop").
 - **Themes as files:** JSON in `~/.config/dockstudio/themes`, handy for your dotfiles.
 - **Hooks:** scripts in `~/.config/dockstudio/hooks` run on every theme change, with the colors as
   environment variables.
@@ -111,8 +113,7 @@ killall Dock
 
 ## Ideas
 
-Vertical dock on the left/right edge, audio-reactive glow, a dock per Space, themes that switch
-by time of day or by app.
+Vertical dock on the left/right edge.
 
 ## License
 
