@@ -102,13 +102,24 @@ enum DockLayout {
     }
 
     /// x of the first icon (left edge) in window coordinates, taking scrolling into account.
-    static func contentStart(_ t: DockTheme, scales: [CGFloat], panelWidth W: CGFloat, scroll: CGFloat) -> CGFloat {
+    static func contentStart(_ t: DockTheme, scales: [CGFloat], panelWidth W: CGFloat, scroll: CGFloat,
+                             mouseX: CGFloat? = nil) -> CGFloat {
         if let f = fixedWidth(t), let vp = viewport(t) {
             let left = (W - f) / 2 + CGFloat(t.paddingLeft)
             let content = contentWidth(t, scales: scales)
             if content <= vp { return left + (vp - content) / 2 }
             let s = min(max(scroll, 0), maxScroll(t, count: scales.count))
-            return left - s
+            let start = left - s
+            guard let mx = mouseX else { return start }
+            // Scrolling row: keep the point under the mouse in place. Growth left of the mouse
+            // pushes the row left, growth to the right pushes it right (like the real Dock).
+            let icon = CGFloat(t.iconSize), gap = CGFloat(t.spacing)
+            var extraLeft: CGFloat = 0
+            for (i, sc) in scales.enumerated() {
+                let a = start + CGFloat(i) * (icon + gap)
+                extraLeft += (sc - 1) * icon * min(max((mx - a) / icon, 0), 1)
+            }
+            return start - extraLeft
         }
         return (W - barWidth(t, scales: scales)) / 2 + CGFloat(t.paddingLeft)
     }
@@ -149,9 +160,10 @@ enum DockLayout {
     }
 
     /// Center x of each icon (the bar is centered in the window).
-    static func centers(_ t: DockTheme, scales: [CGFloat], panelWidth: CGFloat, scroll: CGFloat = 0) -> [CGFloat] {
+    static func centers(_ t: DockTheme, scales: [CGFloat], panelWidth: CGFloat, scroll: CGFloat = 0,
+                        mouseX: CGFloat? = nil) -> [CGFloat] {
         let icon = CGFloat(t.iconSize)
-        var x = contentStart(t, scales: scales, panelWidth: panelWidth, scroll: scroll)
+        var x = contentStart(t, scales: scales, panelWidth: panelWidth, scroll: scroll, mouseX: mouseX)
         var out: [CGFloat] = []
         for s in scales {
             let w = icon * s
@@ -187,7 +199,7 @@ enum DockLayout {
 
         // A few iterations: the bar gets wider, so the icons shift.
         for _ in 0..<3 {
-            let cs = centers(t, scales: s, panelWidth: W, scroll: scroll)
+            let cs = centers(t, scales: s, panelWidth: W, scroll: scroll, mouseX: m.x)
             w = cs.map { c in
                 let d = Double((m.x - c) / range)
                 return CGFloat(exp(-d * d))
@@ -203,7 +215,7 @@ enum DockLayout {
         let icon = CGFloat(t.iconSize)
         let top = max(CGFloat(t.bottomMargin), 0) + barHeight(t) + overshoot(t)
         guard m.y <= top else { return nil }
-        let cs = centers(t, scales: scales, panelWidth: panelWidth, scroll: scroll)
+        let cs = centers(t, scales: scales, panelWidth: panelWidth, scroll: scroll, mouseX: m.x)
         for (i, c) in cs.enumerated() {
             let w = icon * scales[i]
             if abs(m.x - c) <= (w + CGFloat(t.spacing)) / 2 { return i }
@@ -397,7 +409,8 @@ struct DockView: View {
             }
             .fixedSize(horizontal: true, vertical: false)
             .padding(.bottom, CGFloat(t.paddingBottom))
-            .offset(x: DockLayout.contentStart(t, scales: scales, panelWidth: size.width, scroll: sc)
+            .offset(x: DockLayout.contentStart(t, scales: scales, panelWidth: size.width, scroll: sc,
+                                               mouseX: hover.mouse?.x)
                     - (size.width - DockLayout.contentWidth(t, scales: scales)) / 2)
 
         ZStack(alignment: .bottom) {
