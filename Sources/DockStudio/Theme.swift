@@ -130,9 +130,14 @@ struct DockTheme: Codable, Identifiable, Equatable {
     // Position
     var offsetX: Double = 0
     var fixedWidth: Double = 0      // 0 = width follows content; otherwise fixed width with scrolling
+    // Background only (icons stay put): extra size and offset in points
+    var bgExtraWidth: Double = 0
+    var bgExtraHeight: Double = 0
+    var bgOffsetX: Double = 0
+    var bgOffsetY: Double = 0       // positive = up
 
     enum CodingKeys: String, CodingKey {
-        case id, name, shape, cornerRadius, colorA, useGradient, colorB, useBlur, borderColor, borderWidth, shadowRadius, iconSize, spacing, paddingTop, paddingBottom, paddingLeft, paddingRight, magnification, magnificationRange, bottomMargin, indicatorColor, iconShape, iconBackgroundEnabled, iconBackgroundColor, iconInset, showLabels, animResponse, animDamping, launchBounce, fadeDuration, showBackground, iconShadow, glowEnabled, glowColor, glowSize, glowIntensity, dimOthers, dimAmount, dimDesaturate, palette, offsetX, fixedWidth, iconTint, tintTiles
+        case id, name, shape, cornerRadius, colorA, useGradient, colorB, useBlur, borderColor, borderWidth, shadowRadius, iconSize, spacing, paddingTop, paddingBottom, paddingLeft, paddingRight, magnification, magnificationRange, bottomMargin, indicatorColor, iconShape, iconBackgroundEnabled, iconBackgroundColor, iconInset, showLabels, animResponse, animDamping, launchBounce, fadeDuration, showBackground, iconShadow, glowEnabled, glowColor, glowSize, glowIntensity, dimOthers, dimAmount, dimDesaturate, palette, offsetX, fixedWidth, iconTint, tintTiles, bgExtraWidth, bgExtraHeight, bgOffsetX, bgOffsetY
     }
 
     init(id: UUID = UUID(), name: String) {
@@ -187,6 +192,10 @@ struct DockTheme: Codable, Identifiable, Equatable {
         if let v = try? c.decode(Palette.self, forKey: .palette) { palette = v }
         if let v = try? c.decode(Double.self, forKey: .offsetX) { offsetX = v }
         if let v = try? c.decode(Double.self, forKey: .fixedWidth) { fixedWidth = v }
+        if let v = try? c.decode(Double.self, forKey: .bgExtraWidth) { bgExtraWidth = v }
+        if let v = try? c.decode(Double.self, forKey: .bgExtraHeight) { bgExtraHeight = v }
+        if let v = try? c.decode(Double.self, forKey: .bgOffsetX) { bgOffsetX = v }
+        if let v = try? c.decode(Double.self, forKey: .bgOffsetY) { bgOffsetY = v }
     }
 
     func makeShape() -> AnyShape {

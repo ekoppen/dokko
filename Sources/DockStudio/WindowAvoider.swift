@@ -81,7 +81,7 @@ final class WindowAvoider {
 
         let t = store.theme
         let count = DockModel.shared.items.count
-        let barH = DockLayout.barHeight(t)
+        let barH = DockLayout.barHeight(t) + DockLayout.backgroundRise(t)   // windows stay clear of the background too
         let barW = DockLayout.barWidth(t, count: count)
         let H = screen.frame.height
         let W = screen.frame.width

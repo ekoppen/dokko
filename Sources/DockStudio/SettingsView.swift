@@ -237,6 +237,20 @@ struct SettingsView: View {
         Section {
             Toggle("Show dock background", isOn: store.binding(\.showBackground))
             note("Off = icons only, without bar, border and shadow.")
+            if store.theme.showBackground {
+                DisclosureGroup("Size and position of the background") {
+                    slider("Extra width", store.binding(\.bgExtraWidth), -400...800)
+                    slider("Extra height", store.binding(\.bgExtraHeight), -60...300)
+                    slider("Move left/right", store.binding(\.bgOffsetX), -600...600)
+                    slider("Move up/down", store.binding(\.bgOffsetY), -100...300)
+                    note("Only the background changes; the icons stay where they are. Extra height grows upward. Negative values make it smaller.")
+                    Button("Reset") {
+                        for kp in [\DockTheme.bgExtraWidth, \.bgExtraHeight, \.bgOffsetX, \.bgOffsetY] {
+                            store.binding(kp).wrappedValue = 0
+                        }
+                    }
+                }
+            }
         } header: {
             sectionHeader("Background", "rectangle.dashed")
         }

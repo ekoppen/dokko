@@ -123,6 +123,11 @@ enum DockLayout {
             + CGFloat(t.paddingLeft + t.paddingRight)
     }
 
+    /// How far the background reaches above the bar (extra height and upward offset).
+    static func backgroundRise(_ t: DockTheme) -> CGFloat {
+        max(CGFloat(t.bgExtraHeight + t.bgOffsetY), 0)
+    }
+
     /// How far an icon can stick out above the bar (magnification).
     static func overshoot(_ t: DockTheme) -> CGFloat {
         CGFloat(t.iconSize) * CGFloat(max(t.magnification - 1, 0))
@@ -137,7 +142,8 @@ enum DockLayout {
         let width = barW + extra * min(n, CGFloat(t.magnificationRange) * 2.5 + 1)
             + CGFloat(t.shadowRadius) * 2 + 40
             + 2 * TileStore.shared.sideExtent(main: t)
-        let height = barHeight(t) + extra + icon * 0.35 + max(CGFloat(t.bottomMargin), 0)
+            + max(CGFloat(t.bgExtraWidth), 0) + 2 * abs(CGFloat(t.bgOffsetX))
+        let height = barHeight(t) + max(extra + icon * 0.35, backgroundRise(t)) + max(CGFloat(t.bottomMargin), 0)
             + CGFloat(t.shadowRadius) + 12 + (t.showLabels ? 34 : 0)
         return CGSize(width: width, height: height)
     }
@@ -397,7 +403,9 @@ struct DockView: View {
         ZStack(alignment: .bottom) {
             if t.showBackground {
                 DockBackground(theme: t)
-                    .frame(width: barW, height: DockLayout.barHeight(t))
+                    .frame(width: max(barW + CGFloat(t.bgExtraWidth), 10),
+                           height: max(DockLayout.barHeight(t) + CGFloat(t.bgExtraHeight), 4))
+                    .offset(x: CGFloat(t.bgOffsetX), y: -CGFloat(t.bgOffsetY))
             } else {
                 Color.clear
                     .frame(width: barW, height: DockLayout.barHeight(t))
