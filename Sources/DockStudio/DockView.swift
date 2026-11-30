@@ -226,6 +226,22 @@ enum DockLayout {
 
 // MARK: Views
 
+/// Skew, 3D tilt and rotation of the dock background (the icons are not affected).
+struct BackgroundShapeEffect: ViewModifier {
+    let theme: DockTheme
+    let height: CGFloat
+
+    func body(content: Content) -> some View {
+        let shear = CGFloat(tan(theme.bgSkew * .pi / 180))
+        content
+            // Shear around the vertical center, so top and bottom move in opposite directions.
+            .transformEffect(CGAffineTransform(a: 1, b: 0, c: shear, d: 1, tx: -shear * height / 2, ty: 0))
+            .rotation3DEffect(.degrees(theme.bgTilt), axis: (x: 1, y: 0, z: 0),
+                              anchor: .bottom, perspective: 0.6)
+            .rotationEffect(.degrees(theme.bgRotation))
+    }
+}
+
 struct DockBackground: View {
     let theme: DockTheme
 
@@ -415,9 +431,10 @@ struct DockView: View {
 
         ZStack(alignment: .bottom) {
             if t.showBackground {
+                let bgH = max(DockLayout.barHeight(t) + CGFloat(t.bgExtraHeight), 4)
                 DockBackground(theme: t)
-                    .frame(width: max(barW + CGFloat(t.bgExtraWidth), 10),
-                           height: max(DockLayout.barHeight(t) + CGFloat(t.bgExtraHeight), 4))
+                    .frame(width: max(barW + CGFloat(t.bgExtraWidth), 10), height: bgH)
+                    .modifier(BackgroundShapeEffect(theme: t, height: bgH))
                     .offset(x: CGFloat(t.bgOffsetX), y: -CGFloat(t.bgOffsetY))
             } else {
                 Color.clear

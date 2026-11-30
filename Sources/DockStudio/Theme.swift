@@ -135,9 +135,12 @@ struct DockTheme: Codable, Identifiable, Equatable {
     var bgExtraHeight: Double = 0
     var bgOffsetX: Double = 0
     var bgOffsetY: Double = 0       // positive = up
+    var bgSkew: Double = 0          // degrees, slants the background sideways
+    var bgTilt: Double = 0          // degrees, tilts the background back in 3D (top gets narrower)
+    var bgRotation: Double = 0      // degrees
 
     enum CodingKeys: String, CodingKey {
-        case id, name, shape, cornerRadius, colorA, useGradient, colorB, useBlur, borderColor, borderWidth, shadowRadius, iconSize, spacing, paddingTop, paddingBottom, paddingLeft, paddingRight, magnification, magnificationRange, bottomMargin, indicatorColor, iconShape, iconBackgroundEnabled, iconBackgroundColor, iconInset, showLabels, animResponse, animDamping, launchBounce, fadeDuration, showBackground, iconShadow, glowEnabled, glowColor, glowSize, glowIntensity, dimOthers, dimAmount, dimDesaturate, palette, offsetX, fixedWidth, iconTint, tintTiles, bgExtraWidth, bgExtraHeight, bgOffsetX, bgOffsetY
+        case id, name, shape, cornerRadius, colorA, useGradient, colorB, useBlur, borderColor, borderWidth, shadowRadius, iconSize, spacing, paddingTop, paddingBottom, paddingLeft, paddingRight, magnification, magnificationRange, bottomMargin, indicatorColor, iconShape, iconBackgroundEnabled, iconBackgroundColor, iconInset, showLabels, animResponse, animDamping, launchBounce, fadeDuration, showBackground, iconShadow, glowEnabled, glowColor, glowSize, glowIntensity, dimOthers, dimAmount, dimDesaturate, palette, offsetX, fixedWidth, iconTint, tintTiles, bgExtraWidth, bgExtraHeight, bgOffsetX, bgOffsetY, bgSkew, bgTilt, bgRotation
     }
 
     init(id: UUID = UUID(), name: String) {
@@ -196,6 +199,9 @@ struct DockTheme: Codable, Identifiable, Equatable {
         if let v = try? c.decode(Double.self, forKey: .bgExtraHeight) { bgExtraHeight = v }
         if let v = try? c.decode(Double.self, forKey: .bgOffsetX) { bgOffsetX = v }
         if let v = try? c.decode(Double.self, forKey: .bgOffsetY) { bgOffsetY = v }
+        if let v = try? c.decode(Double.self, forKey: .bgSkew) { bgSkew = v }
+        if let v = try? c.decode(Double.self, forKey: .bgTilt) { bgTilt = v }
+        if let v = try? c.decode(Double.self, forKey: .bgRotation) { bgRotation = v }
     }
 
     func makeShape() -> AnyShape {

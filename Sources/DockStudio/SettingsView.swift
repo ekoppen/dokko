@@ -238,14 +238,18 @@ struct SettingsView: View {
             Toggle("Show dock background", isOn: store.binding(\.showBackground))
             note("Off = icons only, without bar, border and shadow.")
             if store.theme.showBackground {
-                DisclosureGroup("Size and position of the background") {
+                DisclosureGroup("Size, position and shape of the background") {
                     slider("Extra width", store.binding(\.bgExtraWidth), -400...800)
                     slider("Extra height", store.binding(\.bgExtraHeight), -60...300)
                     slider("Move left/right", store.binding(\.bgOffsetX), -600...600)
                     slider("Move up/down", store.binding(\.bgOffsetY), -100...300)
-                    note("Only the background changes; the icons stay where they are. Extra height grows upward. Negative values make it smaller.")
+                    note("Only the background changes; the icons stay where they are. Extra height grows upward. Tilt makes the top narrower, like a shelf.")
+                    slider("Skew (°)", store.binding(\.bgSkew), -45...45)
+                    slider("Tilt back (°)", store.binding(\.bgTilt), 0...75)
+                    slider("Rotation (°)", store.binding(\.bgRotation), -15...15, decimals: 1)
                     Button("Reset") {
-                        for kp in [\DockTheme.bgExtraWidth, \.bgExtraHeight, \.bgOffsetX, \.bgOffsetY] {
+                        for kp in [\DockTheme.bgExtraWidth, \.bgExtraHeight, \.bgOffsetX, \.bgOffsetY,
+                                   \.bgSkew, \.bgTilt, \.bgRotation] {
                             store.binding(kp).wrappedValue = 0
                         }
                     }
