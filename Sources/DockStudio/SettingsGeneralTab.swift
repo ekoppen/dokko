@@ -1,0 +1,93 @@
+import SwiftUI
+import AppKit
+
+extension SettingsView {
+    // MARK: Tab: General (app)
+
+    @ViewBuilder
+    var generalTab: some View {
+        Section {
+            Toggle("Use Dokko as my dock", isOn: $store.dockEnabled)
+            note("While Dokko's dock is shown, the macOS Dock is hidden.")
+        } header: {
+            sectionHeader("Dokko", "dock.rectangle")
+        }
+
+        Section {
+            Picker("Windows", selection: $store.windowMode) {
+                ForEach(WindowMode.allCases) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            switch store.windowMode {
+            case .none:
+                note("Windows can overlap the dock.")
+            case .reserve:
+                note("Windows are moved or shrunk so they stay clear of the dock.")
+            case .smartHide:
+                note("The dock hides when a window covers it. Move the pointer to that screen edge to bring it back.")
+            }
+            if !WindowAvoider.isTrusted {
+                warning("Dokko needs Accessibility access to move other windows. Turn on Dokko in System Settings > Privacy & Security > Accessibility.")
+                HStack {
+                    Button("Request access") { WindowAvoider.requestTrust() }
+                    Button("Open System Settings") { WindowAvoider.openSystemSettings() }
+                    Button("Check again") { store.objectWillChange.send() }
+                }
+            }
+        } header: {
+            sectionHeader("Other windows", "macwindow")
+        }
+
+        Section {
+            Toggle("Follow wallpaper", isOn: $store.followWallpaper)
+            if store.followWallpaper {
+                Picker("Apply colors to", selection: $store.followApplyToCurrent) {
+                    Text("Selected theme").tag(true)
+                    Text("A separate Wallpaper theme").tag(false)
+                }
+                if store.followApplyToCurrent {
+                    note("When the wallpaper changes, its colors are applied to the selected theme; the style stays. Moving (Aerial) wallpapers can't be read.")
+                } else {
+                    Picker("Style", selection: $store.followStyle) {
+                        ForEach(DockStyle.allCases) { Text($0.label).tag($0) }
+                    }
+                    note("When the wallpaper changes, the \"Wallpaper (auto)\" theme is rebuilt and selected, overwriting your edits. Duplicate it to keep them.")
+                }
+            }
+        } header: {
+            sectionHeader("Wallpaper", "photo")
+        }
+
+        DesktopsSection()
+
+        Section {
+            LabeledContent("Current version", value: updater.currentVersion)
+            Toggle("Check for updates at launch", isOn: $updater.autoCheck)
+            HStack {
+                Button("Check for updates") { Task { await updater.check() } }
+                    .disabled(updater.busy)
+                if let v = updater.availableVersion {
+                    Button("Install \(v)") { Task { await updater.install() } }
+                        .disabled(updater.busy)
+                }
+                if updater.busy { ProgressView().controlSize(.small) }
+            }
+            if !updater.status.isEmpty { note(updater.status) }
+            DisclosureGroup("Private repository access") {
+                SecureField("GitHub token", text: $updateTokenInput)
+                    .textFieldStyle(.roundedBorder)
+                HStack {
+                    Button("Save token") { updater.saveToken(updateTokenInput); updateTokenInput = "" }
+                        .disabled(updateTokenInput.isEmpty)
+                    if updater.tokenSaved {
+                        Button("Remove token") { updater.saveToken("") }
+                    }
+                }
+                note(updater.tokenSaved ? "The token is stored in your Keychain."
+                     : "Only needed if updates come from a private repository: a fine-grained token with read access (Contents).")
+            }
+        } header: {
+            sectionHeader("Updates", "arrow.down.circle")
+        }
+    }
+}

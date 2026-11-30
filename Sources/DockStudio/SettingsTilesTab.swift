@@ -7,7 +7,7 @@ extension SettingsView {
 
     func sideThemePicker(_ title: String, _ selection: Binding<UUID?>) -> some View {
         Picker(title, selection: selection) {
-            Text("Same as main dock").tag(UUID?.none)
+            Text("Same as the dock").tag(UUID?.none)
             ForEach(store.themes) { th in
                 Text(th.name).tag(UUID?.some(th.id))
             }
@@ -20,61 +20,57 @@ extension SettingsView {
                 set: { tileStore[keyPath: kp] = $0 })
     }
 
-    func applyPalette(_ p: Palette) {
-        if let i = store.selectedIndex { store.themes[i].applyPalette(p) }
-    }
-
-    func paletteColor(_ kp: WritableKeyPath<Palette, String>) -> Binding<Color> {
-        Binding(get: { RGBA(hex: store.theme.effectivePalette[keyPath: kp]).color },
-                set: { c in
-                    if let i = store.selectedIndex { store.themes[i].setPaletteColor(kp, to: RGBA(color: c)) }
-                })
-    }
-
     @ViewBuilder
     var tilesTab: some View {
         Section {
             Toggle("Show tiles", isOn: $tileStore.enabled)
-            sideThemePicker("Style left", $tileStore.leftTheme)
-            sideThemePicker("Style right", $tileStore.rightTheme)
+            sideThemePicker("Left tiles theme", $tileStore.leftTheme)
+            sideThemePicker("Right tiles theme", $tileStore.rightTheme)
             DisclosureGroup("Spacing") {
-                slider("To dock, left", $tileStore.gapLeft, 0...400)
-                slider("To dock, right", $tileStore.gapRight, 0...400)
-                slider("To screen edge, left", edgeBinding(\.edgeLeft), 0...800)
-                slider("To screen edge, right", edgeBinding(\.edgeRight), 0...800)
+                slider("Left, to dock", $tileStore.gapLeft, 0...400)
+                slider("Right, to dock", $tileStore.gapRight, 0...400)
+                slider("Left, to screen edge", edgeBinding(\.edgeLeft), 0...800)
+                slider("Right, to screen edge", edgeBinding(\.edgeRight), 0...800)
+                note("The distance to the screen edge follows the dock's distance from the edge until you change it.")
+                Button("Reset") {
+                    tileStore.gapLeft = TileStore.defaultGap
+                    tileStore.gapRight = TileStore.defaultGap
+                    tileStore.edgeLeft = nil
+                    tileStore.edgeRight = nil
+                }
             }
-            Menu("New tile") {
-                Button("3D print progress (Home Assistant)") { addTile(.printer) }
+            Menu("Add tile") {
+                Button("Home Assistant sensor") { addTile(.printer) }
                 Button("VPN status") { addTile(.vpn) }
-                Button("Claude usage (local logs)") { addTile(.claude) }
+                Button("Claude Code usage") { addTile(.claude) }
                 Button("CPU") { addTile(.cpu) }
                 Button("Battery") { addTile(.battery) }
                 Divider()
                 Button("Clock") { addTile(.clock) }
                 Button("Weather") { addTile(.weather) }
                 Divider()
-                Button("Button: open folder") { addTile(.folder) }
-                Button("Button: connect to server") { addTile(.server) }
-                Button("Input field: go to folder") { addTile(.goTo) }
-                Button("Input field: connect to server") { addTile(.connect) }
+                Button("Open a folder") { addTile(.folder) }
+                Button("Connect to a server") { addTile(.server) }
+                Button("Go to folder field") { addTile(.goTo) }
+                Button("Connect to server field") { addTile(.connect) }
                 Divider()
-                Button("Custom shell command") { addTile(.command) }
-                Button("URL with JSON") { addTile(.url) }
+                Button("Shell command") { addTile(.command) }
+                Button("Web data (JSON)") { addTile(.url) }
             }
-            note("A side appears as soon as it has a tile. Tiles are the size of your dock icons. Use 'On click' to turn any tile into a button.")
+            note("Each side appears once it has a tile. Tiles match your dock's icon size. Any tile can act as a button (see On click).")
         } header: {
-            sectionHeader("Second dock", "rectangle.split.3x1")
+            sectionHeader("Tiles", "rectangle.split.3x1")
         }
 
         Section {
             tileLayout
             if tileStore.tiles.isEmpty {
-                note("No tiles yet. Add one with 'New tile'.")
+                note("No tiles yet. Use Add tile above.")
             } else {
                 note("Click a tile to edit it. Drag a tile onto another one to put it there (also to the other side).")
             }
         } header: {
-            sectionHeader("Tiles", "square.grid.2x2")
+            sectionHeader("Your tiles", "square.grid.2x2")
         }
 
         if let tile = tileStore.tiles.first(where: { $0.id == selectedTileID }) {
@@ -148,7 +144,7 @@ extension SettingsView {
                 Text("Right").tag(TileSide.right)
             }
             .pickerStyle(.segmented)
-            Toggle("At the screen edge, apart from the dock", isOn: b.edge)
+            Toggle("Place at screen edge", isOn: b.edge)
             Picker("Source", selection: b.kind) {
                 ForEach(TileKind.allCases) { Text($0.label).tag($0) }
             }
@@ -172,10 +168,7 @@ extension SettingsView {
                 Button { tileStore.move(t.id, by: 1) } label: { Image(systemName: "chevron.right") }
                     .help("Move right")
                 Spacer()
-                Button("Delete tile", role: .destructive) {
-                    selectedTileID = nil
-                    tileStore.tiles.removeAll { $0.id == t.id }
-                }
+                Button("Delete tile…", role: .destructive) { pendingDelete = .tile(t.id) }
             }
         } header: {
             sectionHeader(t.title.isEmpty ? "Tile" : t.title, "square.grid.2x2")
@@ -204,8 +197,8 @@ extension SettingsView {
                 TextField("Unit, e.g. %", text: b.unit)
             }
             if t.display == .ring && t.kind.hasNumericValue {
-                slider("Ring empty at", b.lo, -100...1000)
-                slider("Ring full at", b.hi, 0...1000)
+                slider("Ring empty at", b.lo, -100...1000, unit: "")
+                slider("Ring full at", b.hi, 0...1000, unit: "")
             }
             Toggle("Custom color", isOn: Binding(
                 get: { t.color != nil },
@@ -267,15 +260,11 @@ extension SettingsView {
             note("The entity's value is fetched every few seconds. Numbers get a unit and a ring; other values (on/off, home/away) are shown as words.")
         case .shell:
             TextField("Command", text: t.command)
-                .textFieldStyle(.roundedBorder)
             note("The first line of output is shown. With 'text|42' the ring fills to 42%. The command runs in zsh and may take up to 15 seconds.")
         case .http:
             TextField("URL, e.g. http://printer.local/printer/objects/query?display_status", text: t.url)
-                .textFieldStyle(.roundedBorder)
             TextField("Path in the JSON, e.g. result.status.display_status.progress", text: t.jsonPath)
-                .textFieldStyle(.roundedBorder)
-            SecureField("Bearer token (optional)", text: $tileToken)
-                .textFieldStyle(.roundedBorder)
+            SecureField("Access token (optional)", text: $tileToken)
             HStack {
                 Button("Save token") {
                     tileStore.setToken(tileToken, for: t.wrappedValue.id)
@@ -301,7 +290,6 @@ extension SettingsView {
             note("For another time zone, the tile shows its title (for example the city) instead of the date.")
         case .weather:
             TextField("Place, e.g. London", text: t.place)
-                .textFieldStyle(.roundedBorder)
             note("Temperature and conditions via Open-Meteo. No account or key needed.")
         case .button:
             note("This tile only shows a symbol and a title. Choose below what a click does.")
@@ -311,7 +299,11 @@ extension SettingsView {
                 Text("Last 7 days").tag(ClaudePeriod.week)
             }
             .pickerStyle(.segmented)
-            slider("Ring budget (tokens, 0 = none)", t.hi, 0...50_000_000)
+            HStack {
+                TextField("Token budget", value: t.hi, format: .number)
+                Text("tokens").foregroundStyle(.secondary)
+            }
+            note("Leave at 0 for no ring.")
             note("Counts input, output and cache creation from the local Claude Code logs in ~/.claude. This is Claude Code usage on this Mac only.")
         }
     }
@@ -327,11 +319,8 @@ extension SettingsView {
     }
 
     func tileEntityPicker(_ t: Binding<TileConfig>) -> some View {
-        let words = tileFilter.lowercased().split(separator: " ").map(String.init)
-        let matches: [HAEntity] = words.isEmpty ? [] : Array(ha.available.filter { e in
-            let hay = (e.id + " " + e.name).lowercased()
-            return words.allSatisfy { hay.contains($0) }
-        }.prefix(8))
+        let words = tileFilter.split(separator: " ")
+        let matches = haMatches(tileFilter).items
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 TextField("Search entity, e.g. printer", text: $tileFilter)
@@ -341,7 +330,7 @@ extension SettingsView {
             }
             if ha.available.isEmpty {
                 Text(ha.tokenSaved ? "No entities yet. Click refresh."
-                                   : "Save a token under Integrations first.")
+                                   : "Save a token in Integrations first.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else if words.isEmpty {

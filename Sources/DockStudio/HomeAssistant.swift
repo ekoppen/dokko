@@ -40,8 +40,8 @@ enum HAThemeColor: String, Codable, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .accent: return "Accent"
-        case .secondary: return "Secondary accent"
-        case .foreground: return "Foreground"
+        case .secondary: return "Second accent"
+        case .foreground: return "Text"
         case .background: return "Background"
         }
     }

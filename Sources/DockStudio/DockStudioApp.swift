@@ -118,7 +118,7 @@ struct MenuContent: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Toggle("Show my dock", isOn: $store.dockEnabled)
+        Toggle("Use Dokko as my dock", isOn: $store.dockEnabled)
         Button("Settings…") {
             openWindow(id: "settings")
             NSApp.activate(ignoringOtherApps: true)

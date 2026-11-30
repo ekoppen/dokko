@@ -58,7 +58,7 @@ final class DockWindowController {
 
     private func scrolled(_ e: NSEvent) {
         guard let panel, e.window === panel else { return }
-        let t = store.theme
+        let t = store.layoutTheme
         guard DockLayout.fixedWidth(t) != nil else { return }
         let maxS = DockLayout.maxScroll(t, count: model.items.count)
         guard maxS > 0 else { return }
@@ -131,7 +131,7 @@ final class DockWindowController {
     private func refreshHitTest() {
         refreshEdgeHitTest()
         guard let panel else { return }
-        let t = store.theme
+        let t = store.layoutTheme
         let win = panel.frame
         let dockSize = DockLayout.panelSize(theme: t, count: model.items.count)
         // Work in dock space: a horizontal dock of dockSize, x along the dock, y up from the edge.
@@ -233,19 +233,19 @@ final class DockWindowController {
 
     private func reposition() {
         guard let panel, let screen = NSScreen.screens.first else { return }
-        let t = store.theme
+        let t = store.layoutTheme
         let size = t.edge.windowSize(DockLayout.panelSize(theme: t, count: model.items.count))
         let s = screen.frame
         let below = min(CGFloat(t.bottomMargin), 0)   // negative margin: partly past the screen edge
-        let along = CGFloat(t.offsetX)
+        let along = CGFloat(t.offsetX)   // vertical docks are centered below the menu bar
         let frame: NSRect
         switch t.edge {
         case .bottom:
             frame = NSRect(x: s.midX - size.width / 2 + along, y: s.minY + below, width: size.width, height: size.height)
         case .left:
-            frame = NSRect(x: s.minX + below, y: s.midY - size.height / 2 - along, width: size.width, height: size.height)
+            frame = NSRect(x: s.minX + below, y: screen.visibleFrame.midY - size.height / 2 - along, width: size.width, height: size.height)
         case .right:
-            frame = NSRect(x: s.maxX - size.width - below, y: s.midY - size.height / 2 - along,
+            frame = NSRect(x: s.maxX - size.width - below, y: screen.visibleFrame.midY - size.height / 2 - along,
                            width: size.width, height: size.height)
         }
         panel.setFrame(frame, display: true)

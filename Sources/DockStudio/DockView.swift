@@ -366,7 +366,7 @@ struct DockView: View {
 
     private func tapped(_ item: DockItem, index: Int, panelWidth: CGFloat) {
         guard item.groupID != nil else { model.open(item); return }
-        let t = store.theme
+        let t = store.layoutTheme
         let rest = [CGFloat](repeating: 1, count: model.items.count)
         let cs = DockLayout.centers(t, scales: rest, panelWidth: panelWidth, scroll: hover.scroll)
         guard index < cs.count, let f = DockWindowController.shared.panelFrame else { return }
@@ -377,7 +377,7 @@ struct DockView: View {
     }
 
     var body: some View {
-        let t = store.theme
+        let t = store.layoutTheme
         // On the right the dock runs bottom to top: reverse so the first app is at the top.
         let items = t.edge == .right ? Array(model.items.reversed()) : model.items
         let size = DockLayout.panelSize(theme: t, count: items.count)

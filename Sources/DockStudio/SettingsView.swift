@@ -2,32 +2,39 @@ import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 
+/// Settings tabs: the first four edit the selected theme, the rest apply to the whole app.
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case dock, icons, groups, tiles, behavior, themes, connections
+    case dock, colors, icons, effects, general, groups, tiles, integrations
 
     var id: String { rawValue }
+    var isTheme: Bool { [.dock, .colors, .icons, .effects].contains(self) }
 
-    var title: String {
-        switch self {
-        case .dock: return "Dock"
-        case .icons: return "Icons"
-        case .groups: return "Groups"
-        case .tiles: return "Tiles"
-        case .behavior: return "Behavior"
-        case .themes: return "Themes"
-        case .connections: return "Integrations"
-        }
-    }
+    var title: String { rawValue.capitalized }
 
     var symbol: String {
         switch self {
         case .dock: return "dock.rectangle"
-        case .icons: return "square.grid.2x2"
+        case .colors: return "paintpalette"
+        case .icons: return "app"
+        case .effects: return "sparkles"
+        case .general: return "gearshape"
         case .groups: return "folder"
         case .tiles: return "rectangle.split.3x1"
-        case .behavior: return "wand.and.stars"
-        case .themes: return "paintpalette"
-        case .connections: return "link"
+        case .integrations: return "link"
+        }
+    }
+}
+
+/// Something that needs a confirmation before it is deleted.
+enum PendingDelete: Identifiable {
+    case theme, restoreThemes, group(UUID), tile(UUID)
+
+    var id: String {
+        switch self {
+        case .theme: return "theme"
+        case .restoreThemes: return "restore"
+        case .group(let id): return "group-\(id)"
+        case .tile(let id): return "tile-\(id)"
         }
     }
 }
@@ -38,6 +45,7 @@ struct SettingsView: View {
     @ObservedObject var updater = Updater.shared
     @ObservedObject var prefs = DockPrefs.shared
     @ObservedObject var dockModel = DockModel.shared
+    @ObservedObject var spaces = SpaceStore.shared
     @State var updateTokenInput = ""
     @AppStorage("dockstudio.settingsFloating") var floating = false
     @State var tab: SettingsTab = .dock
@@ -52,11 +60,8 @@ struct SettingsView: View {
     @State var tileFilter = ""
     @State var tileToken = ""
     @State var groupHAFilter = ""
+    @State var pendingDelete: PendingDelete?
     @FocusState var searchFocused: Bool
-    @State var paletteIndex = 0
-    @State var paletteStyle: DockStyle = .glass
-    @State var wallpaperPalette: Palette?
-    @State var wallpaperMessage = ""
 
     var body: some View {
         HSplitView {
@@ -66,19 +71,47 @@ struct SettingsView: View {
                 .frame(minWidth: 520)
         }
         .frame(minWidth: 780, minHeight: 720)
+        .confirmationDialog(deleteTitle, isPresented: Binding(
+            get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }
+        ), presenting: pendingDelete) { item in
+            Button(item.id == "restore" ? "Restore" : "Delete", role: .destructive) { performDelete(item) }
+        } message: { _ in
+            Text("This can't be undone.")
+        }
     }
 
-    // MARK: Theme list
+    // MARK: Deleting with confirmation
+
+    var deleteTitle: String {
+        switch pendingDelete {
+        case .theme: return "Delete the theme \"\(store.theme.name)\"?"
+        case .restoreThemes: return "Restore the default themes? Your own themes are removed."
+        case .group(let id): return "Delete the group \"\(prefs.groups.first { $0.id == id }?.name ?? "")\"?"
+        case .tile: return "Delete this tile?"
+        case nil: return ""
+        }
+    }
+
+    func performDelete(_ item: PendingDelete) {
+        switch item {
+        case .theme: store.deleteSelected()
+        case .restoreThemes: store.resetToPresets()
+        case .group(let id): prefs.delete(id)
+        case .tile(let id):
+            selectedTileID = nil
+            tileStore.tiles.removeAll { $0.id == id }
+        }
+        pendingDelete = nil
+    }
+
+    // MARK: Theme list (all theme management lives here)
 
     var sidebar: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text("Themes")
-                    .font(.headline)
-                Spacer()
-                Text("\(store.themes.count)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Themes").font(.headline)
+                Text("The selected theme is the active one.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 14)
             .padding(.top, 14)
@@ -93,34 +126,72 @@ struct SettingsView: View {
 
             Divider()
             HStack(spacing: 6) {
-                Button { store.duplicateSelected() } label: {
-                    Image(systemName: "plus.square.on.square")
+                Menu {
+                    Button("Duplicate \"\(store.theme.name)\"") { store.duplicateSelected() }
+                    Divider()
+                    Menu("New from palette") {
+                        ForEach(Palettes.all, id: \.name) { np in
+                            Menu(np.name) { styleButtons { store.createFromPalette(np, style: $0) } }
+                        }
+                    }
+                    Menu("New from wallpaper") {
+                        styleButtons { style in
+                            if let p = wallpaperPalette() {
+                                store.createFromPalette(NamedPalette(name: "Wallpaper", palette: p), style: style)
+                            }
+                        }
+                    }
+                } label: {
+                    Image(systemName: "plus")
                 }
-                .help("Duplicate the selected theme")
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("New theme")
 
-                Button { store.deleteSelected() } label: {
-                    Image(systemName: "trash")
-                }
-                .disabled(store.themes.count <= 1)
-                .help("Delete the selected theme")
+                Button { pendingDelete = .theme } label: { Image(systemName: "trash") }
+                    .disabled(store.themes.count <= 1)
+                    .help("Delete the selected theme")
 
                 Spacer()
 
                 Menu {
-                    Button("Export theme…") { store.exportSelected() }
                     Button("Import theme…") { store.importTheme() }
+                    Button("Export \"\(store.theme.name)\"…") { store.exportSelected() }
                     Divider()
-                    Button("Restore default themes") { store.resetToPresets() }
+                    Button("Open themes folder") { store.openThemesFolder() }
+                    Button("Reload themes from folder") { store.loadFromFolder() }
+                    Button("Save all themes to folder") { store.saveAllToFolder() }
+                    Divider()
+                    Button("Restore default themes…") { pendingDelete = .restoreThemes }
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
-                .help("Import, export and restore")
+                .help("More theme actions")
             }
             .buttonStyle(.borderless)
             .padding(10)
+            if !store.status.isEmpty {
+                note(store.status)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 8)
+            }
         }
+    }
+
+    @ViewBuilder
+    func styleButtons(_ action: @escaping (DockStyle) -> Void) -> some View {
+        ForEach(DockStyle.allCases) { s in Button(s.label) { action(s) } }
+    }
+
+    /// Reads the palette of the current wallpaper; shows a message in the status line if that fails.
+    func wallpaperPalette() -> Palette? {
+        if let url = WallpaperPalette.currentWallpaperURL(), let p = WallpaperPalette.extract(from: url) {
+            return p
+        }
+        store.status = "Couldn't read your wallpaper. Moving (Aerial) wallpapers aren't supported."
+        return nil
     }
 
     // MARK: Right side: header, tabs, content
@@ -137,94 +208,109 @@ struct SettingsView: View {
         }
     }
 
+    /// Says what you are editing: the selected theme, or settings for the whole app.
     var topBar: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                TextField("Name", text: store.binding(\.name))
-                    .textFieldStyle(.plain)
-                    .font(.title2.weight(.semibold))
-                Text("You're editing the active theme. Changes show up immediately.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 3) {
+                if tab.isTheme {
+                    Text("Theme").font(.caption).foregroundStyle(.secondary)
+                    TextField("Name", text: store.binding(\.name))
+                        .textFieldStyle(.roundedBorder)
+                        .font(.title3.weight(.semibold))
+                        .frame(maxWidth: 320)
+                    Text(themeCaption).font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text("App settings").font(.title2.weight(.semibold))
+                    Text("These settings apply to every theme.").font(.caption).foregroundStyle(.secondary)
+                }
             }
             Spacer()
             Button {
                 floating.toggle()
                 SettingsWindow.apply()
             } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: floating ? "pin.fill" : "pin")
-                    if floating { Text("Pinned").font(.caption) }
-                }
-                .foregroundColor(floating ? .accentColor : .secondary)
+                Image(systemName: floating ? "pin.fill" : "pin")
+                    .foregroundColor(floating ? .accentColor : .secondary)
             }
             .buttonStyle(.borderless)
-            .help("Keep this window above other apps")
-            VStack(alignment: .trailing, spacing: 2) {
-                Toggle("Show my dock", isOn: $store.dockEnabled)
-                    .toggleStyle(.switch)
-                Text("Hides the real Dock")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            .help("Keep Settings in front of other windows")
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
     }
 
+    var themeCaption: String {
+        if let c = spaces.current, spaces.profile(c).theme != nil {
+            return "Changes show in the dock right away. Used on Desktop \(c)."
+        }
+        return "Changes show in the dock right away."
+    }
+
     var tabBar: some View {
-        HStack(spacing: 4) {
-            ForEach(SettingsTab.allCases) { t in
-                VStack(spacing: 3) {
-                    Image(systemName: t.symbol)
-                        .font(.system(size: 18))
-                    Text(t.title)
-                        .font(.caption)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 7)
-                .foregroundColor(tab == t ? .accentColor : .secondary)
-                .background(
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(tab == t ? Color.accentColor.opacity(0.15) : Color.clear)
-                )
-                .contentShape(Rectangle())
-                .onTapGesture { tab = t }
-            }
+        HStack(alignment: .bottom, spacing: 10) {
+            tabGroup("Theme", SettingsTab.allCases.filter(\.isTheme))
+            Divider().frame(height: 44)
+            tabGroup("App", SettingsTab.allCases.filter { !$0.isTheme })
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.vertical, 6)
+    }
+
+    func tabGroup(_ title: String, _ tabs: [SettingsTab]) -> some View {
+        VStack(spacing: 2) {
+            Text(title.uppercased())
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+            HStack(spacing: 4) {
+                ForEach(tabs) { t in
+                    Button { tab = t } label: {
+                        VStack(spacing: 3) {
+                            Image(systemName: t.symbol).font(.system(size: 18))
+                            Text(t.title).font(.caption)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                        .foregroundColor(tab == t ? .accentColor : .secondary)
+                        .background(RoundedRectangle(cornerRadius: 8)
+                            .fill(tab == t ? Color.accentColor.opacity(0.15) : Color.clear))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(tab == t ? .isSelected : [])
+                }
+            }
+        }
     }
 
     @ViewBuilder
     var content: some View {
         switch tab {
         case .dock: dockTab
+        case .colors: colorsTab
         case .icons: iconsTab
+        case .effects: effectsTab
+        case .general: generalTab
         case .groups: groupsTab
         case .tiles: tilesTab
-        case .behavior: behaviorTab
-        case .themes: themesTab
-        case .connections: connectionsTab
+        case .integrations: integrationsTab
         }
     }
 
-
     // MARK: Helpers
 
-    /// Every word of the query must appear in the name or the id.
-    var searchResults: (items: [HAEntity], more: Int) {
-        let words = entityFilter.lowercased().split(separator: " ").map(String.init)
+    /// Home Assistant entities matching every word of the query (in name or id).
+    func haMatches(_ query: String, limit: Int = 8) -> (items: [HAEntity], more: Int) {
+        let words = query.lowercased().split(separator: " ").map(String.init)
         guard !words.isEmpty else { return ([], 0) }
         let matches = ha.available.filter { e in
             let hay = (e.id + " " + e.name).lowercased()
             return words.allSatisfy { hay.contains($0) }
         }
-        return (Array(matches.prefix(8)), max(matches.count - 8, 0))
+        return (Array(matches.prefix(limit)), max(matches.count - limit, 0))
     }
 
     func selectedRow(symbol: String, title: String, subtitle: String, badge: String,
-                             remove: @escaping () -> Void) -> some View {
+                     remove: @escaping () -> Void) -> some View {
         HStack(spacing: 8) {
             Image(systemName: symbol)
                 .frame(width: 22)
@@ -246,31 +332,9 @@ struct SettingsView: View {
         }
     }
 
-    func sectionHeader(_ title: String, _ symbol: String) -> some View {
-        Label(title, systemImage: symbol)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.primary)
-    }
-
-    func swatches(_ p: Palette) -> some View {
-        let hexes = [p.background, p.surface, p.foreground, p.accent, p.secondary]
-        return HStack(spacing: 6) {
-            ForEach(Array(hexes.enumerated()), id: \.offset) { _, h in
-                RoundedRectangle(cornerRadius: 5)
-                    .fill(RGBA(hex: h).color)
-                    .frame(width: 34, height: 20)
-                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.primary.opacity(0.2)))
-            }
-        }
-    }
-
-    func note(_ text: String) -> some View {
-        Text(text).font(.caption).foregroundStyle(.secondary)
-    }
-
-    /// Slider with an input box: values outside the slider range can be typed.
+    /// Slider with a value box and a unit: values outside the slider range can be typed.
     func slider(_ title: String, _ value: Binding<Double>, _ range: ClosedRange<Double>,
-                        decimals: Int = 0) -> some View {
+                unit: String = "pt", decimals: Int = 0) -> some View {
         HStack {
             Text(title)
             Slider(value: value, in: range)
@@ -279,9 +343,35 @@ struct SettingsView: View {
                 .multilineTextAlignment(.trailing)
                 .textFieldStyle(.roundedBorder)
                 .monospacedDigit()
-                .frame(width: 64)
+                .frame(width: 56)
+            Text(unit)
+                .foregroundStyle(.secondary)
+                .frame(width: 34, alignment: .leading)
         }
     }
+
+    /// Shows a 0–1 value as 0–100 %.
+    func percent(_ b: Binding<Double>) -> Binding<Double> {
+        Binding(get: { b.wrappedValue * 100 }, set: { b.wrappedValue = $0 / 100 })
+    }
+}
+
+// MARK: Shared styling (also used outside SettingsView)
+
+func sectionHeader(_ title: String, _ symbol: String) -> some View {
+    Label(title, systemImage: symbol)
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(.primary)
+}
+
+func note(_ text: String) -> some View {
+    Text(text).font(.caption).foregroundStyle(.secondary)
+}
+
+func warning(_ text: String) -> some View {
+    Label(text, systemImage: "exclamationmark.triangle.fill")
+        .font(.caption)
+        .foregroundStyle(.orange)
 }
 
 /// Row in the theme list: small preview of the theme with name and style.

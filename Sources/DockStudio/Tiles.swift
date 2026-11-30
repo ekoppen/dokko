@@ -12,13 +12,13 @@ enum TileKind: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .ha: return "Home Assistant"
         case .shell: return "Shell command"
-        case .http: return "URL (JSON)"
+        case .http: return "Web data (JSON)"
         case .vpn: return "VPN status"
         case .system: return "System"
         case .claude: return "Claude usage"
         case .clock: return "Clock"
         case .weather: return "Weather"
-        case .button: return "Button (action only)"
+        case .button: return "Button"
         }
     }
     /// Sources with a unit and an adjustable ring.

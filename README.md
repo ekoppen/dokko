@@ -16,7 +16,7 @@ Applications. The app isn't notarized, so the first time, right-click it and cho
 (or run `xattr -dr com.apple.quarantine /Applications/Dokko.app`).
 
 Dokko lives in the menu bar. Updates can be installed from the menu bar icon or from
-Settings > Behavior.
+Settings > General.
 
 ## Features
 
@@ -43,7 +43,7 @@ Settings > Behavior.
   hotkey. Icons can be SF Symbols or Material Design Icons (`mdi:name`).
 - **Quick input fields:** "Go to folder" and "Connect to server" tiles open a Spotlight-style
   input field, also via a hotkey. Tab completes paths, and the arrow keys pick a recent place.
-- **Desktops (Spaces):** every desktop can have its own theme and hide apps (Settings > Behavior,
+- **Desktops (Spaces):** every desktop can have its own theme and hide apps (Settings > General,
   or right-click an app > "Hide on this desktop").
 - **Themes as files:** JSON in `~/.config/dockstudio/themes`, handy for your dotfiles.
 - **Hooks:** scripts in `~/.config/dockstudio/hooks` run on every theme change, with the colors as

@@ -8,9 +8,9 @@ enum WindowMode: String, Codable, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .none: return "None (windows may overlap)"
-        case .reserve: return "Keep space free"
-        case .smartHide: return "Smart hide"
+        case .none: return "Overlap"
+        case .reserve: return "Make room"
+        case .smartHide: return "Hide when covered"
         }
     }
 }
@@ -79,7 +79,7 @@ final class WindowAvoider {
             return
         }
 
-        let t = store.theme
+        let t = store.layoutTheme
         let count = DockModel.shared.items.count
         let barH = DockLayout.barHeight(t) + DockLayout.backgroundRise(t)   // windows stay clear of the background too
         let barW = DockLayout.barWidth(t, count: count)

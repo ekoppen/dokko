@@ -51,7 +51,7 @@ struct DockRoot: View {
     @ObservedObject var model: DockModel
 
     var body: some View {
-        let t = store.theme
+        let t = store.layoutTheme
         let size = DockLayout.panelSize(theme: t, count: model.items.count)
         let win = t.edge.windowSize(size)
         DockView(store: store, model: model)
@@ -59,4 +59,29 @@ struct DockRoot: View {
             .rotationEffect(.degrees(t.edge.degrees))
             .frame(width: win.width, height: win.height)
     }
+}
+
+extension DockLayout {
+    /// The theme as the dock is laid out: a vertical dock stays between the menu bar and the
+    /// bottom of the screen. Too long? The icons shrink (like the real Dock); a fixed length is capped.
+    static func fitted(_ t: DockTheme, count: Int) -> DockTheme {
+        guard t.edge.isVertical, let screen = NSScreen.screens.first?.visibleFrame else { return t }
+        var t = t
+        let room = screen.height - 16
+        if t.fixedWidth > 0 {
+            t.fixedWidth = min(t.fixedWidth, Double(room))
+            return t
+        }
+        let n = CGFloat(max(count, 1))
+        let natural = barWidth(t, count: count)
+        guard natural > room else { return t }
+        let fixed = CGFloat(t.paddingLeft + t.paddingRight) + (n - 1) * CGFloat(t.spacing)
+        t.iconSize = max(Double((room - fixed) / n), 16)
+        return t
+    }
+}
+
+extension ThemeStore {
+    /// The selected theme, fitted to the screen (use for dock layout).
+    var layoutTheme: DockTheme { DockLayout.fitted(theme, count: DockModel.shared.items.count) }
 }

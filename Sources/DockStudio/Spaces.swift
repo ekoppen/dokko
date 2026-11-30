@@ -147,7 +147,7 @@ struct DesktopsSection: View {
             }
             Picker("Theme", selection: Binding(get: { spaces.profile(shown).theme },
                                                set: { spaces.setTheme($0, for: shown) })) {
-                Text("Same as all desktops").tag(UUID?.none)
+                Text("Default theme").tag(UUID?.none)
                 ForEach(store.themes) { th in Text(th.name).tag(UUID?.some(th.id)) }
             }
             DisclosureGroup("Apps on this desktop") {
@@ -162,11 +162,9 @@ struct DesktopsSection: View {
                     }
                 }
             }
-            Text("Every desktop starts with the same theme and apps. Choosing a theme in the list changes the current desktop if it has a theme of its own. Hidden apps still appear while they are running.")
-                .font(.caption).foregroundStyle(.secondary)
+            note("Desktops use the default theme and all apps unless you change them here. Selecting a theme in the list changes this desktop's theme if it has its own. Hidden apps still appear while running.")
         } header: {
-            Label("Desktops (Spaces)", systemImage: "rectangle.3.group")
-                .font(.subheadline.weight(.semibold))
+            sectionHeader("Desktops (Spaces)", "rectangle.3.group")
         }
     }
 }
