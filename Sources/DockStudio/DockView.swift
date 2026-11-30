@@ -24,45 +24,6 @@ final class DockHover: ObservableObject {
     @Published var scroll: CGFloat = 0
 }
 
-final class TrackerView: NSView {
-    var onMove: ((CGPoint?) -> Void)?
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        for a in trackingAreas { removeTrackingArea(a) }
-        addTrackingArea(NSTrackingArea(
-            rect: .zero,
-            options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
-            owner: self, userInfo: nil))
-    }
-
-    override func mouseEntered(with event: NSEvent) {
-        onMove?(convert(event.locationInWindow, from: nil))
-    }
-
-    override func mouseMoved(with event: NSEvent) {
-        onMove?(convert(event.locationInWindow, from: nil))
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        onMove?(nil)
-    }
-}
-
-struct MouseTracker: NSViewRepresentable {
-    let onMove: (CGPoint?) -> Void
-
-    func makeNSView(context: Context) -> TrackerView {
-        let v = TrackerView()
-        v.onMove = onMove
-        return v
-    }
-
-    func updateNSView(_ nsView: TrackerView, context: Context) {
-        nsView.onMove = onMove
-    }
-}
-
 // MARK: Layout
 
 enum DockLayout {
@@ -470,6 +431,5 @@ struct DockView: View {
         .frame(width: size.width, height: size.height, alignment: .bottom)
         .animation(.spring(response: max(t.animResponse, 0.01), dampingFraction: t.animDamping),
                    value: hover.mouse)
-        .background(MouseTracker { hover.mouse = $0 })
     }
 }

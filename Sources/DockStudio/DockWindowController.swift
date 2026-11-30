@@ -12,6 +12,7 @@ final class DockWindowController {
     private var mouseMonitor: Any?
     private var localMonitor: Any?
     private var scrollMonitor: Any?
+    private var hoverTimer: Timer?
     private var edgePanels: [TileSide: NSPanel] = [:]
     private var panelHidden = false
 
@@ -163,9 +164,23 @@ final class DockWindowController {
         }
 
         let ignore = panelHidden || !inside
-        if panel.ignoresMouseEvents != ignore {
-            panel.ignoresMouseEvents = ignore
-            if ignore { DockHover.shared.mouse = nil }
+        if panel.ignoresMouseEvents != ignore { panel.ignoresMouseEvents = ignore }
+
+        // Hover position comes from the event monitors, not from the window's own mouse events:
+        // those get lost while the window toggles ignoresMouseEvents and another app is active.
+        let point: CGPoint? = ignore ? nil : CGPoint(x: loc.x - f.minX, y: loc.y - f.minY)
+        if DockHover.shared.mouse != point { DockHover.shared.mouse = point }
+
+        // macOS may not send mouse-moved events to an inactive app's own window,
+        // so poll the mouse while it is over the dock.
+        // ponytail: 60 Hz poll only while hovering; cheap enough, no tracking-area juggling.
+        if point != nil, hoverTimer == nil {
+            hoverTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+                self?.mouseMoved()
+            }
+        } else if point == nil {
+            hoverTimer?.invalidate()
+            hoverTimer = nil
         }
     }
 
