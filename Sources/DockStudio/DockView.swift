@@ -28,6 +28,8 @@ final class DockHover: ObservableObject {
 
 enum DockLayout {
     static let dotArea: CGFloat = 8
+    /// Room beside a vertical dock for the name label (labels are wider than tall).
+    static let labelRoomVertical: CGFloat = 220
 
     /// Height of the dock bar alone (without room for magnification/shadow).
     static func barHeight(_ t: DockTheme) -> CGFloat {
@@ -113,10 +115,10 @@ enum DockLayout {
         let barW = barWidth(t, count: count)
         let width = barW + extra * min(n, CGFloat(t.magnificationRange) * 2.5 + 1)
             + CGFloat(t.shadowRadius) * 2 + 40
-            + 2 * TileStore.shared.sideExtent(main: t)
+            + (t.edge.isVertical ? 0 : 2 * TileStore.shared.sideExtent(main: t))   // ponytail: no tiles next to a vertical dock
             + max(CGFloat(t.bgExtraWidth), 0) + 2 * abs(CGFloat(t.bgOffsetX))
         let height = barHeight(t) + max(extra + icon * 0.35, backgroundRise(t)) + max(CGFloat(t.bottomMargin), 0)
-            + CGFloat(t.shadowRadius) + 12 + (t.showLabels ? 34 : 0)
+            + CGFloat(t.shadowRadius) + 12 + (t.showLabels ? (t.edge.isVertical ? labelRoomVertical : 34) : 0)
         return CGSize(width: width, height: height)
     }
 
@@ -223,6 +225,25 @@ struct DockBackground: View {
     }
 }
 
+/// Places the name label above the icon, or beside it on a vertical dock (turned back upright,
+/// in a fixed-width box with the text on the dock side).
+struct VerticalLabel: ViewModifier {
+    let turn: Double
+    private let box: CGFloat = DockLayout.labelRoomVertical - 20
+    private let height: CGFloat = 24
+
+    func body(content: Content) -> some View {
+        if turn == 0 {
+            content.offset(y: -30)
+        } else {
+            content
+                .frame(width: box, height: height, alignment: turn > 0 ? .leading : .trailing)
+                .rotationEffect(.degrees(-turn))
+                .offset(y: -(10 + box / 2 + height / 2))
+        }
+    }
+}
+
 struct DockIconView: View {
     let item: DockItem
     let theme: DockTheme
@@ -231,6 +252,7 @@ struct DockIconView: View {
     let dimActive: Bool
     let isBouncing: Bool
     let showLabel: Bool
+    var turn: Double = 0   // degrees the dock is turned; icons and labels turn back
     let onTap: () -> Void
 
     var body: some View {
@@ -239,6 +261,7 @@ struct DockIconView: View {
         VStack(spacing: 0) {
             TimelineView(.animation(paused: !isBouncing)) { ctx in
                 iconBody(size)
+                    .rotationEffect(.degrees(-turn))
                     .shadow(color: .black.opacity(0.45), radius: CGFloat(theme.iconShadow),
                             y: CGFloat(theme.iconShadow) / 3)
                     .offset(y: bounceOffset(ctx.date))
@@ -267,7 +290,7 @@ struct DockIconView: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
                     .background(Capsule().fill(Color.black.opacity(0.75)))
-                    .offset(y: -30)
+                    .modifier(VerticalLabel(turn: turn))
                     .allowsHitTesting(false)
             }
         }
@@ -347,14 +370,16 @@ struct DockView: View {
         let rest = [CGFloat](repeating: 1, count: model.items.count)
         let cs = DockLayout.centers(t, scales: rest, panelWidth: panelWidth, scroll: hover.scroll)
         guard index < cs.count, let f = DockWindowController.shared.panelFrame else { return }
-        GroupPopup.shared.toggle(item,
-                                 anchorX: f.minX + cs[index],
-                                 anchorY: f.minY + max(CGFloat(t.bottomMargin), 0) + DockLayout.barHeight(t) + 10)
+        let size = DockLayout.panelSize(theme: t, count: model.items.count)
+        let p = t.edge.toWindow(CGPoint(x: cs[index], y: max(CGFloat(t.bottomMargin), 0) + DockLayout.barHeight(t) + 10),
+                                dock: size)
+        GroupPopup.shared.toggle(item, anchor: NSPoint(x: f.minX + p.x, y: f.minY + p.y), edge: t.edge)
     }
 
     var body: some View {
         let t = store.theme
-        let items = model.items
+        // On the right the dock runs bottom to top: reverse so the first app is at the top.
+        let items = t.edge == .right ? Array(model.items.reversed()) : model.items
         let size = DockLayout.panelSize(theme: t, count: items.count)
         let sc = hover.scroll
         let hv = DockLayout.hover(theme: t, count: items.count,
@@ -373,7 +398,8 @@ struct DockView: View {
                         weight: i < hv.weights.count ? hv.weights[i] : 0,
                         dimActive: hv.active,
                         isBouncing: model.bouncing.contains(item.id),
-                        showLabel: t.showLabels && hovered == i
+                        showLabel: t.showLabels && hovered == i,
+                        turn: t.edge.degrees
                     ) { tapped(item, index: i, panelWidth: size.width) }
                     .contextMenu { ItemContextMenu(item: item) }
                     .scaleEffect(dropTarget == item.id ? 1.18 : 1, anchor: .bottom)
@@ -403,7 +429,7 @@ struct DockView: View {
             }
 
             ForEach(TileSide.allCases, id: \.self) { side in
-                let w = tileStore.sideWidth(side, main: t)
+                let w = t.edge.isVertical ? 0 : tileStore.sideWidth(side, main: t)
                 if w > 0 {
                     TilesBar(side: side, mainTheme: t, width: w)
                         .frame(width: w, height: DockLayout.barHeight(t))

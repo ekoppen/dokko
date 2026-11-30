@@ -132,8 +132,12 @@ final class DockWindowController {
         refreshEdgeHitTest()
         guard let panel else { return }
         let t = store.theme
-        let f = panel.frame
-        let loc = NSEvent.mouseLocation
+        let win = panel.frame
+        let dockSize = DockLayout.panelSize(theme: t, count: model.items.count)
+        // Work in dock space: a horizontal dock of dockSize, x along the dock, y up from the edge.
+        let f = NSRect(origin: .zero, size: dockSize)
+        let loc = t.edge.toDock(CGPoint(x: NSEvent.mouseLocation.x - win.minX, y: NSEvent.mouseLocation.y - win.minY),
+                                dock: dockSize)
         let hovering = DockHover.shared.mouse != nil
 
         let icon = CGFloat(t.iconSize)
@@ -149,7 +153,7 @@ final class DockWindowController {
 
         // Sides with clickable tiles catch mouse events too.
         var inside = rect.contains(loc)
-        if !inside, TileStore.shared.enabled {
+        if !inside, TileStore.shared.enabled, !t.edge.isVertical {
             let band = NSRect(x: f.minX, y: f.minY + max(bottom - 4, 0),
                               width: f.width, height: barTop - max(bottom - 4, 0) + 4)
             if band.contains(loc) {
@@ -168,7 +172,7 @@ final class DockWindowController {
 
         // Hover position comes from the event monitors, not from the window's own mouse events:
         // those get lost while the window toggles ignoresMouseEvents and another app is active.
-        let point: CGPoint? = ignore ? nil : CGPoint(x: loc.x - f.minX, y: loc.y - f.minY)
+        let point: CGPoint? = ignore ? nil : loc
         if DockHover.shared.mouse != point { DockHover.shared.mouse = point }
 
         // macOS may not send mouse-moved events to an inactive app's own window,
@@ -189,12 +193,22 @@ final class DockWindowController {
         guard wantsHidden, let panel, let screen = NSScreen.screens.first else { return }
         let loc = NSEvent.mouseLocation
         let f = panel.frame
+        let s = screen.frame
         if !revealed {
-            if loc.y <= screen.frame.minY + 2, loc.x >= f.minX, loc.x <= f.maxX {
+            // Mouse pushed against the screen edge the dock sits at.
+            let atEdge: Bool
+            switch store.theme.edge {
+            case .bottom: atEdge = loc.y <= s.minY + 2 && loc.x >= f.minX && loc.x <= f.maxX
+            case .left: atEdge = loc.x <= s.minX + 2 && loc.y >= f.minY && loc.y <= f.maxY
+            case .right: atEdge = loc.x >= s.maxX - 2 && loc.y >= f.minY && loc.y <= f.maxY
+            }
+            if atEdge {
                 revealed = true
                 updateVisibility()
             }
-        } else if loc.y > f.maxY + 10 {
+        } else if (store.theme.edge == .bottom && loc.y > f.maxY + 10)
+                    || (store.theme.edge == .left && loc.x > f.maxX + 10)
+                    || (store.theme.edge == .right && loc.x < f.minX - 10) {
             revealed = false
             updateVisibility()
         }
@@ -213,17 +227,27 @@ final class DockWindowController {
         p.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
         p.isMovableByWindowBackground = false
         p.acceptsMouseMovedEvents = true
-        p.contentView = NSHostingView(rootView: DockView(store: store, model: model))
+        p.contentView = NSHostingView(rootView: DockRoot(store: store, model: model))
         panel = p
     }
 
     private func reposition() {
         guard let panel, let screen = NSScreen.screens.first else { return }
-        let size = DockLayout.panelSize(theme: store.theme, count: model.items.count)
         let t = store.theme
-        let frame = NSRect(x: screen.frame.midX - size.width / 2 + CGFloat(t.offsetX),
-                           y: screen.frame.minY + min(CGFloat(t.bottomMargin), 0),
+        let size = t.edge.windowSize(DockLayout.panelSize(theme: t, count: model.items.count))
+        let s = screen.frame
+        let below = min(CGFloat(t.bottomMargin), 0)   // negative margin: partly past the screen edge
+        let along = CGFloat(t.offsetX)
+        let frame: NSRect
+        switch t.edge {
+        case .bottom:
+            frame = NSRect(x: s.midX - size.width / 2 + along, y: s.minY + below, width: size.width, height: size.height)
+        case .left:
+            frame = NSRect(x: s.minX + below, y: s.midY - size.height / 2 - along, width: size.width, height: size.height)
+        case .right:
+            frame = NSRect(x: s.maxX - size.width - below, y: s.midY - size.height / 2 - along,
                            width: size.width, height: size.height)
+        }
         panel.setFrame(frame, display: true)
         syncEdgePanels()
     }

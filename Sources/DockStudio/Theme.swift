@@ -128,7 +128,8 @@ struct DockTheme: Codable, Identifiable, Equatable {
     var palette: Palette? = nil
 
     // Position
-    var offsetX: Double = 0
+    var edge: DockEdge = .bottom    // screen edge the dock sits at
+    var offsetX: Double = 0         // along the edge (vertical docks: positive = down)
     var fixedWidth: Double = 0      // 0 = width follows content; otherwise fixed width with scrolling
     // Background only (icons stay put): extra size and offset in points
     var bgExtraWidth: Double = 0
@@ -140,7 +141,7 @@ struct DockTheme: Codable, Identifiable, Equatable {
     var bgRotation: Double = 0      // degrees
 
     enum CodingKeys: String, CodingKey {
-        case id, name, shape, cornerRadius, colorA, useGradient, colorB, useBlur, borderColor, borderWidth, shadowRadius, iconSize, spacing, paddingTop, paddingBottom, paddingLeft, paddingRight, magnification, magnificationRange, bottomMargin, indicatorColor, iconShape, iconBackgroundEnabled, iconBackgroundColor, iconInset, showLabels, animResponse, animDamping, launchBounce, fadeDuration, showBackground, iconShadow, glowEnabled, glowColor, glowSize, glowIntensity, dimOthers, dimAmount, dimDesaturate, palette, offsetX, fixedWidth, iconTint, tintTiles, bgExtraWidth, bgExtraHeight, bgOffsetX, bgOffsetY, bgSkew, bgTilt, bgRotation
+        case id, name, shape, cornerRadius, colorA, useGradient, colorB, useBlur, borderColor, borderWidth, shadowRadius, iconSize, spacing, paddingTop, paddingBottom, paddingLeft, paddingRight, magnification, magnificationRange, bottomMargin, indicatorColor, iconShape, iconBackgroundEnabled, iconBackgroundColor, iconInset, showLabels, animResponse, animDamping, launchBounce, fadeDuration, showBackground, iconShadow, glowEnabled, glowColor, glowSize, glowIntensity, dimOthers, dimAmount, dimDesaturate, palette, offsetX, fixedWidth, iconTint, tintTiles, bgExtraWidth, bgExtraHeight, bgOffsetX, bgOffsetY, bgSkew, bgTilt, bgRotation, edge
     }
 
     init(id: UUID = UUID(), name: String) {
@@ -194,6 +195,7 @@ struct DockTheme: Codable, Identifiable, Equatable {
         if let v = try? c.decode(Bool.self, forKey: .dimDesaturate) { dimDesaturate = v }
         if let v = try? c.decode(Palette.self, forKey: .palette) { palette = v }
         if let v = try? c.decode(Double.self, forKey: .offsetX) { offsetX = v }
+        if let v = try? c.decode(DockEdge.self, forKey: .edge) { edge = v }
         if let v = try? c.decode(Double.self, forKey: .fixedWidth) { fixedWidth = v }
         if let v = try? c.decode(Double.self, forKey: .bgExtraWidth) { bgExtraWidth = v }
         if let v = try? c.decode(Double.self, forKey: .bgExtraHeight) { bgExtraHeight = v }

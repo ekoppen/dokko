@@ -295,7 +295,8 @@ final class GroupPopup {
     private var monitors: [Any] = []
     private var lastClosed: (id: UUID, at: Date)?
 
-    func toggle(_ item: DockItem, anchorX: CGFloat, anchorY: CGFloat) {
+    /// Opens the group next to the dock: above a bottom dock, beside a vertical one.
+    func toggle(_ item: DockItem, anchor: NSPoint, edge: DockEdge) {
         guard let gid = item.groupID else { return }
         if currentID == gid, panel != nil { close(); return }
         if let last = lastClosed, last.id == gid, Date().timeIntervalSince(last.at) < 0.4 { return }
@@ -321,11 +322,17 @@ final class GroupPopup {
         p.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
         p.contentView = host
 
-        var x = anchorX - size.width / 2
-        if let screen = NSScreen.screens.first {
-            x = min(max(x, screen.frame.minX + 8), screen.frame.maxX - size.width - 8)
+        var o: NSPoint
+        switch edge {
+        case .bottom: o = NSPoint(x: anchor.x - size.width / 2, y: anchor.y)
+        case .left: o = NSPoint(x: anchor.x, y: anchor.y - size.height / 2)
+        case .right: o = NSPoint(x: anchor.x - size.width, y: anchor.y - size.height / 2)
         }
-        p.setFrameOrigin(NSPoint(x: x, y: anchorY))
+        if let screen = NSScreen.screens.first?.visibleFrame {
+            o.x = min(max(o.x, screen.minX + 8), screen.maxX - size.width - 8)
+            o.y = min(max(o.y, screen.minY + 8), screen.maxY - size.height - 8)
+        }
+        p.setFrameOrigin(o)
         p.orderFrontRegardless()
         panel = p
         currentID = gid

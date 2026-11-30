@@ -8,9 +8,19 @@ extension SettingsView {
     @ViewBuilder
     var dockTab: some View {
         Section {
-            slider("Vertical (distance to bottom edge)", store.binding(\.bottomMargin), -150...300)
-            slider("Horizontal (0 = center)", store.binding(\.offsetX), -1000...1000)
-            note("A negative value lets the dock sink partly below the screen edge. You can also type an exact value in the boxes, even outside the slider range.")
+            Picker("Screen edge", selection: store.binding(\.edge)) {
+                ForEach(DockEdge.allCases) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            let vertical = store.theme.edge.isVertical
+            slider(vertical ? "Distance to screen edge" : "Vertical (distance to bottom edge)",
+                   store.binding(\.bottomMargin), -150...300)
+            slider(vertical ? "Along the edge (0 = center, + = down)" : "Horizontal (0 = center)",
+                   store.binding(\.offsetX), -1000...1000)
+            note("A negative distance lets the dock sink partly past the screen edge. You can also type an exact value in the boxes, even outside the slider range.")
+            if vertical {
+                note("Width, padding and background settings work along the dock, as if it were lying at the bottom. Tiles next to the dock are not shown on a vertical dock; tiles at the screen edge are.")
+            }
         } header: {
             sectionHeader("Position", "arrow.up.and.down.and.arrow.left.and.right")
         }

@@ -94,9 +94,17 @@ final class WindowAvoider {
         let sideR = TileStore.shared.sideWidth(.right, main: t)
         let extL = sideL > 0 ? sideL + TileStore.shared.gap(.left) : 0
         let extR = sideR > 0 ? sideR + TileStore.shared.gap(.right) : 0
-        let barRect = CGRect(x: screen.frame.midX - barW / 2 + CGFloat(t.offsetX) - extL,
+        var barRect = CGRect(x: screen.frame.midX - barW / 2 + CGFloat(t.offsetX) - extL,
                              y: H - dockTopAppKit,
                              width: barW + extL + extR, height: barH)
+        // Vertical dock: the strip along the left or right edge (AX coordinates, y down).
+        let edge = t.edge
+        let thick = CGFloat(t.bottomMargin) + barH
+        if edge.isVertical {
+            barRect = CGRect(x: edge == .left ? 0 : W - thick, y: H / 2 + CGFloat(t.offsetX) - barW / 2,
+                             width: thick, height: barW)
+        }
+        let limitX = edge == .left ? thick + 6 : W - thick - 6
         let screenRect = CGRect(x: 0, y: 0, width: W, height: H)
 
         let ownPID = ProcessInfo.processInfo.processIdentifier
@@ -112,7 +120,7 @@ final class WindowAvoider {
             if mode != .none {
                 for pid in pids {
                     if self.process(pid: pid, mode: mode, limitY: limitY, menuTop: menuTop,
-                                    barRect: barRect, screenRect: screenRect) {
+                                    barRect: barRect, screenRect: screenRect, edge: edge, limitX: limitX) {
                         overlap = true
                     }
                 }
@@ -133,7 +141,7 @@ final class WindowAvoider {
 
     /// Returns true if a window of this app overlaps the dock.
     private func process(pid: pid_t, mode: WindowMode, limitY: CGFloat, menuTop: CGFloat,
-                         barRect: CGRect, screenRect: CGRect) -> Bool {
+                         barRect: CGRect, screenRect: CGRect, edge: DockEdge, limitX: CGFloat) -> Bool {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.15)
         guard let winsRef = copy(app, kAXWindowsAttribute),
@@ -153,6 +161,11 @@ final class WindowAvoider {
             guard screenRect.contains(CGPoint(x: frame.midX, y: frame.midY)) else { continue }
 
             if frame.intersects(barRect) { overlapping = true }
+
+            if mode == .reserve, edge.isVertical {
+                keepClear(w, frame: frame, edge: edge, limitX: limitX, screenWidth: screenRect.width)
+                continue
+            }
 
             guard mode == .reserve, frame.maxY > limitY + 1 else { continue }
 
@@ -177,6 +190,28 @@ final class WindowAvoider {
             }
         }
         return overlapping
+    }
+
+    /// Vertical dock: moves (or narrows) a window so it stays clear of the left or right strip.
+    private func keepClear(_ w: AXUIElement, frame: CGRect, edge: DockEdge, limitX: CGFloat, screenWidth: CGFloat) {
+        let avail = edge == .left ? screenWidth - limitX : limitX
+        let tooWide = frame.width > avail
+        if edge == .left ? frame.minX >= limitX - 1 : frame.maxX <= limitX + 1 { return }
+        if tooWide {
+            var settable: DarwinBoolean = false
+            AXUIElementIsAttributeSettable(w, kAXSizeAttribute as CFString, &settable)
+            if settable.boolValue {
+                var newSize = CGSize(width: avail, height: frame.height)
+                if let v = AXValueCreate(.cgSize, &newSize) {
+                    AXUIElementSetAttributeValue(w, kAXSizeAttribute as CFString, v)
+                }
+            }
+        }
+        let width = min(frame.width, avail)
+        var newPos = CGPoint(x: edge == .left ? limitX : limitX - width, y: frame.minY)
+        if let v = AXValueCreate(.cgPoint, &newPos) {
+            AXUIElementSetAttributeValue(w, kAXPositionAttribute as CFString, v)
+        }
     }
 
     /// True if a visible window of another app covers the whole screen (including the menu bar):

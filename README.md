@@ -26,6 +26,8 @@ Settings > Behavior.
   (inside Dokko only; the real Dock is left untouched).
 - **Themes:** shape, color, gradient, glass blur, border, shadow, padding, icon shape, labels.
   You can also hide the background so only the icons remain.
+- **Screen edge:** bottom, left or right. A vertical dock has the same magnification, background
+  shapes and labels.
 - **Position and width:** free vertical (even negative, partly below the screen edge) and
   horizontal position, and an optional fixed width with horizontal scrolling.
 - **Hover:** smooth magnification like the real Dock, glow behind the icon, dimming of other icons.
@@ -110,10 +112,6 @@ killall Dock
   (about 3 times per second), so you may see a brief "jump".
 - Works on the main display. Dynamic wallpapers can't be read for the palette.
 - Material Design Icons are downloaded on first use (jsDelivr, with GitHub as fallback) and cached.
-
-## Ideas
-
-Vertical dock on the left/right edge.
 
 ## License
 
