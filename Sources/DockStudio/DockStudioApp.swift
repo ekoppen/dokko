@@ -39,7 +39,7 @@ enum AppIcon {
 /// Helpers for the settings window.
 enum SettingsWindow {
     static func isSettings(_ w: NSWindow) -> Bool {
-        // Every other Dokko window is a panel; the title follows the settings page.
+        // Every other Dokko window is a panel (the welcome window counts as settings too).
         !(w is NSPanel) && w.styleMask.contains(.titled)
     }
 
@@ -89,6 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HAStore.shared.start()
         Updater.shared.checkOnLaunch()
         TileStore.shared.start()
+        Onboarding.showIfNeeded()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -124,6 +125,7 @@ struct MenuContent: View {
             openWindow(id: "settings")
             NSApp.activate(ignoringOtherApps: true)
         }
+        Button("Welcome tour…") { Onboarding.show() }
         Button(updater.availableVersion.map { "Install update \($0)…" } ?? "Check for updates…") {
             Task {
                 if updater.availableVersion != nil { await updater.install() }

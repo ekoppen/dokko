@@ -20,6 +20,8 @@ Settings > General.
 
 ## Features
 
+- **Welcome tour:** on first launch a short setup (dock on/off, screen edge, theme, extras,
+  permissions). Open it again from the menu bar icon > Welcome tour.
 - **Groups:** combine apps into a single icon (click to expand). Set up via Settings > Groups or by
   right-clicking an app.
 - **Context menu:** open, show in Finder, hide/quit, add to a group, pin or remove from the dock

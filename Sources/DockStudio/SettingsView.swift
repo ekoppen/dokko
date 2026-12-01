@@ -289,6 +289,7 @@ func featureRow(_ symbol: String, _ title: String, _ detail: String, _ isOn: Bin
                 Text(detail).font(.caption).foregroundStyle(.secondary)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)   // switch on the right, also outside a Form
     }
     .toggleStyle(.switch)
 }
