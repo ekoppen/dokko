@@ -65,7 +65,7 @@ extension SettingsView {
                     }
                 }
                 Menu("Add from dock") {
-                    ForEach(dockModel.items.filter { $0.groupID == nil && !$0.isTrash }) { app in
+                    ForEach(dockModel.items.filter { $0.groupID == nil && !$0.isFolder }) { app in
                         Button(app.name) { prefs.add(app.id, to: g.id) }
                     }
                 }

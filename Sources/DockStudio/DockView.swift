@@ -403,7 +403,10 @@ struct DockView: View {
                     ) { tapped(item, index: i, panelWidth: size.width) }
                     .contextMenu { ItemContextMenu(item: item) }
                     .scaleEffect(dropTarget == item.id ? 1.18 : 1, anchor: .bottom)
-                    .onDrag { NSItemProvider(object: item.id as NSString) }
+                    .onDrag {
+                        DragOut.watch { DragOut.remove(item) }
+                        return NSItemProvider(object: item.id as NSString)
+                    }
                     .onDrop(of: [UTType.plainText, UTType.fileURL], isTargeted: targetBinding(item)) { providers in
                         guard let gid = item.groupID else { return false }
                         return DockDrop.handle(providers, into: gid)

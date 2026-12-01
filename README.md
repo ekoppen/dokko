@@ -23,7 +23,9 @@ Settings > General.
 - **Groups:** combine apps into a single icon (click to expand). Set up via Settings > Groups or by
   right-clicking an app.
 - **Context menu:** open, show in Finder, hide/quit, add to a group, pin or remove from the dock
-  (inside Dokko only; the real Dock is left untouched).
+  (inside Dokko only; the real Dock is left untouched). Drag an app out of the dock to remove it.
+- **Downloads, Trash and recent apps:** switch each on or off in Settings > General, with the
+  number of recent apps to show.
 - **Themes:** shape, color, gradient, glass blur, border, shadow, padding, icon shape, labels.
   You can also hide the background so only the icons remain.
 - **Screen edge:** bottom, left or right. A vertical dock has the same magnification, background

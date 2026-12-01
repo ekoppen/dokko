@@ -51,7 +51,8 @@ extension SettingsView {
         }
 
         Section {
-            Toggle("Show background", isOn: store.binding(\.showBackground))
+            featureRow("rectangle.fill", "Show background",
+                       "A bar behind the icons. Off: only the icons show.", store.binding(\.showBackground))
             if store.theme.showBackground {
                 Picker("Shape", selection: store.binding(\.shape)) {
                     ForEach(DockShape.allCases) { Text($0.label).tag($0) }
@@ -73,8 +74,6 @@ extension SettingsView {
                         }
                     }
                 }
-            } else {
-                note("Turn on to show a bar behind the icons. Now only the icons show.")
             }
         } header: {
             sectionHeader("Background", "rectangle.dashed")
@@ -87,7 +86,8 @@ extension SettingsView {
                 if store.theme.useGradient {
                     ColorPicker("Second color", selection: store.colorBinding(\.colorB), supportsOpacity: true)
                 }
-                Toggle("Glass blur", isOn: store.binding(\.useBlur))
+                featureRow("drop.halffull", "Glass blur",
+                           "Blurs whatever is behind the dock.", store.binding(\.useBlur))
             } header: {
                 sectionHeader("Fill", "paintbrush")
             }
@@ -110,7 +110,8 @@ extension SettingsView {
             Picker("Shape", selection: store.binding(\.iconShape)) {
                 ForEach(IconShape.allCases) { Text($0.label).tag($0) }
             }
-            Toggle("Icon background", isOn: store.binding(\.iconBackgroundEnabled))
+            featureRow("square.fill", "Icon background",
+                       "A colored plate behind each icon.", store.binding(\.iconBackgroundEnabled))
             if store.theme.iconBackgroundEnabled {
                 ColorPicker("Icon background color", selection: store.colorBinding(\.iconBackgroundColor),
                             supportsOpacity: true)
@@ -131,7 +132,8 @@ extension SettingsView {
         }
 
         Section {
-            Toggle("Show app names on hover", isOn: store.binding(\.showLabels))
+            featureRow("character.bubble", "Show app names on hover",
+                       "The name appears next to the icon under the pointer.", store.binding(\.showLabels))
             ColorPicker("Running indicator color", selection: store.colorBinding(\.indicatorColor), supportsOpacity: true)
         } header: {
             sectionHeader("Labels and indicators", "tag")
@@ -151,13 +153,15 @@ extension SettingsView {
         }
 
         Section {
-            Toggle("Glow behind icon", isOn: store.binding(\.glowEnabled))
+            featureRow("sun.max", "Glow behind icon",
+                       "A soft light behind the icon under the pointer.", store.binding(\.glowEnabled))
             if store.theme.glowEnabled {
                 ColorPicker("Glow color", selection: store.colorBinding(\.glowColor), supportsOpacity: true)
                 slider("Glow size", store.binding(\.glowSize), 0.6...2.5, unit: "×", decimals: 1)
                 slider("Glow strength", percent(store.binding(\.glowIntensity)), 0...100, unit: "%")
             }
-            Toggle("Dim other icons", isOn: store.binding(\.dimOthers))
+            featureRow("circle.lefthalf.filled", "Dim other icons",
+                       "The icons you don't point at fade back.", store.binding(\.dimOthers))
             if store.theme.dimOthers {
                 slider("Dim amount", percent(store.binding(\.dimAmount)), 0...95, unit: "%")
                 Toggle("Also desaturate", isOn: store.binding(\.dimDesaturate))
@@ -171,7 +175,8 @@ extension SettingsView {
             slider("Wobble", Binding(get: { (1 - store.theme.animDamping) * 100 },
                                      set: { store.binding(\.animDamping).wrappedValue = 1 - $0 / 100 }),
                    0...70, unit: "%")
-            Toggle("Bounce when opening an app", isOn: store.binding(\.launchBounce))
+            featureRow("arrow.up.and.down", "Bounce when opening an app",
+                       "The icon bounces until the app has started.", store.binding(\.launchBounce))
             slider("Show/hide fade", store.binding(\.fadeDuration), 0...1, unit: "s", decimals: 2)
         } header: {
             sectionHeader("Animation", "waveform.path")

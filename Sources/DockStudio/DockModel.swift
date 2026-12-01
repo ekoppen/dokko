@@ -8,7 +8,7 @@ struct DockItem: Identifiable {
     let url: URL
     let icon: NSImage
     let isRunning: Bool
-    let isTrash: Bool
+    let isFolder: Bool
     var haEntity: String? = nil   // Home Assistant item
     var groupID: UUID? = nil      // group item
     var members: [DockItem] = []  // apps in the group
@@ -31,6 +31,11 @@ final class DockModel: ObservableObject {
             .sink { [weak self] _ in self?.reload() }
             .store(in: &bag)
         let nc = NSWorkspace.shared.notificationCenter
+        nc.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { n in
+            guard let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  app.activationPolicy == .regular, let u = app.bundleURL else { return }
+            DockPrefs.shared.noteQuit(u.standardizedFileURL.path)
+        }
         for name in [NSWorkspace.didLaunchApplicationNotification,
                      NSWorkspace.didTerminateApplicationNotification] {
             nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -59,6 +64,14 @@ final class DockModel: ObservableObject {
             if !known.contains(u.standardizedFileURL.path) { urls.append(u) }
         }
 
+        // Recently quit apps that are not in the dock anyway
+        let prefs = DockPrefs.shared
+        if prefs.showRecents {
+            let shown = Set(urls.map { $0.standardizedFileURL.path })
+            urls += prefs.recent.filter { !shown.contains($0) && !hiddenPaths.contains($0) }
+                .prefix(prefs.recentCount).map { URL(fileURLWithPath: $0) }
+        }
+
         var seen = Set<String>()
         var result: [DockItem] = []
         for u in urls {
@@ -75,7 +88,7 @@ final class DockModel: ObservableObject {
                 url: u,
                 icon: icon,
                 isRunning: runningURLs.contains(path),
-                isTrash: false,
+                isFolder: false,
                 customSymbol: isFile ? nil : custom
             ))
         }
@@ -94,7 +107,7 @@ final class DockModel: ObservableObject {
                 result.append(DockItem(
                     id: "ha:\(e.id)", name: e.name, url: URL(fileURLWithPath: "/"),
                     icon: HAIcon.make(domain: e.domain, on: on, symbol: e.symbol, color: e.color),
-                    isRunning: on, isTrash: false, haEntity: e.id
+                    isRunning: on, isFolder: false, haEntity: e.id
                 ))
             }
         }
@@ -115,7 +128,7 @@ final class DockModel: ObservableObject {
                         id: "group:\(g.id.uuidString)", name: g.name,
                         url: URL(fileURLWithPath: "/"),
                         icon: GroupIcon.make(members: mem.map { $0.renderedIcon }),
-                        isRunning: mem.contains { $0.isRunning }, isTrash: false,
+                        isRunning: mem.contains { $0.isRunning }, isFolder: false,
                         groupID: g.id, members: mem))
                 } else {
                     grouped.append(it)
@@ -124,13 +137,21 @@ final class DockModel: ObservableObject {
             result = grouped
         }
 
-        // Trash
-        let trash = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash")
-        result.append(DockItem(
-            id: "trash", name: "Trash", url: trash,
-            icon: NSWorkspace.shared.icon(forFile: trash.path),
-            isRunning: false, isTrash: true
-        ))
+        // Downloads and Trash
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        if prefs.showDownloads {
+            let dl = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+                ?? home.appendingPathComponent("Downloads")
+            result.append(DockItem(id: "downloads", name: "Downloads", url: dl,
+                                   icon: NSWorkspace.shared.icon(forFile: dl.path),
+                                   isRunning: false, isFolder: true))
+        }
+        if prefs.showTrash {
+            let trash = home.appendingPathComponent(".Trash")
+            result.append(DockItem(id: "trash", name: "Trash", url: trash,
+                                   icon: NSWorkspace.shared.icon(forFile: trash.path),
+                                   isRunning: false, isFolder: true))
+        }
 
         items = result
         let runningIDs = Set(result.filter { $0.isRunning }.map { $0.id })
@@ -156,7 +177,7 @@ final class DockModel: ObservableObject {
             HAStore.shared.activate(entity)
             return
         }
-        if item.isTrash {
+        if item.isFolder {
             NSWorkspace.shared.open(item.url)
         } else {
             if !item.isRunning && ThemeStore.shared.theme.launchBounce {
@@ -167,6 +188,39 @@ final class DockModel: ObservableObject {
             }
             NSWorkspace.shared.openApplication(at: item.url,
                                                configuration: NSWorkspace.OpenConfiguration())
+        }
+    }
+}
+
+// MARK: Dragging out
+
+/// Dragging something out of Dokko's windows removes it, like the macOS Dock.
+enum DragOut {
+    private static var timer: Timer?
+
+    /// Calls `removed` when the drag that just started ends outside all of Dokko's windows.
+    // ponytail: polls the mouse button; a drag cancelled with Esc outside the windows also counts as removal.
+    static func watch(_ removed: @escaping () -> Void) {
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { t in
+            guard NSEvent.pressedMouseButtons & 1 == 0 else { return }
+            t.invalidate()
+            timer = nil
+            let p = NSEvent.mouseLocation
+            if !NSApp.windows.contains(where: { $0.isVisible && $0.frame.contains(p) }) { removed() }
+        }
+    }
+
+    /// Removes a dock item that was dragged out of the dock.
+    static func remove(_ item: DockItem) {
+        let prefs = DockPrefs.shared
+        guard item.groupID == nil, item.haEntity == nil else { return }
+        switch item.id {
+        case "downloads": prefs.showDownloads = false
+        case "trash": return   // like the macOS Dock: the Trash stays (turn it off in Settings)
+        default:
+            if prefs.isInDock(item.id) { prefs.unpin(item.id) }
+            prefs.recent.removeAll { $0 == item.id }
         }
     }
 }

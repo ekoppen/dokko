@@ -39,7 +39,8 @@ enum AppIcon {
 /// Helpers for the settings window.
 enum SettingsWindow {
     static func isSettings(_ w: NSWindow) -> Bool {
-        w.title == "Dokko" && !(w is NSPanel)
+        // Every other Dokko window is a panel; the title follows the settings page.
+        !(w is NSPanel) && w.styleMask.contains(.titled)
     }
 
     /// Applies "pin" and app-switch behavior to the settings window.

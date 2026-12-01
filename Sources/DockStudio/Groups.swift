@@ -62,6 +62,12 @@ final class DockPrefs: ObservableObject {
     @Published var hidden: [String] { didSet { save() } }   // pinned apps that Dokko hides
     @Published var extra: [String] { didSet { save() } }    // extra pinned apps
     @Published var customIcons: [String: String] { didSet { save() } }   // app path -> image path or symbol
+    @Published var showTrash = true { didSet { save() } }
+    @Published var showDownloads = false { didSet { save() } }
+    @Published var showRecents = false { didSet { save() } }
+    @Published var recentCount = 3 { didSet { save() } }
+    /// Recently quit apps, newest first.
+    @Published var recent: [String] = [] { didSet { save() } }
 
     private let key = "dockstudio.dockprefs"
     private struct Blob: Codable {
@@ -69,6 +75,11 @@ final class DockPrefs: ObservableObject {
         var hidden: [String]
         var extra: [String]
         var customIcons: [String: String]?
+        var showTrash: Bool?
+        var showDownloads: Bool?
+        var showRecents: Bool?
+        var recentCount: Int?
+        var recent: [String]?
     }
 
     init() {
@@ -78,6 +89,11 @@ final class DockPrefs: ObservableObject {
             hidden = b.hidden
             extra = b.extra
             customIcons = b.customIcons ?? [:]
+            showTrash = b.showTrash ?? true
+            showDownloads = b.showDownloads ?? false
+            showRecents = b.showRecents ?? false
+            recentCount = b.recentCount ?? 3
+            recent = b.recent ?? []
         } else {
             groups = []
             hidden = []
@@ -87,7 +103,9 @@ final class DockPrefs: ObservableObject {
     }
 
     private func save() {
-        let b = Blob(groups: groups, hidden: hidden, extra: extra, customIcons: customIcons)
+        let b = Blob(groups: groups, hidden: hidden, extra: extra, customIcons: customIcons,
+                     showTrash: showTrash, showDownloads: showDownloads, showRecents: showRecents,
+                     recentCount: recentCount, recent: recent)
         if let data = try? JSONEncoder().encode(b) {
             UserDefaults.standard.set(data, forKey: key)
         }
@@ -157,6 +175,12 @@ final class DockPrefs: ObservableObject {
         hidden.removeAll { $0 == path }
         let pinned = Set(DockModel.pinnedAppURLs().map { $0.standardizedFileURL.path })
         if !pinned.contains(path), !extra.contains(path) { extra.append(path) }
+    }
+
+    /// Remembers a quit app for the recent apps.
+    func noteQuit(_ path: String) {
+        guard path != Bundle.main.bundleURL.path else { return }
+        recent = Array(([path] + recent.filter { $0 != path }).prefix(20))
     }
 
     func unpin(_ path: String) {
@@ -245,7 +269,7 @@ struct ItemContextMenu: View {
             Button("Toggle") { DockModel.shared.open(item) }
             Divider()
             groupMenu
-        } else if item.isTrash {
+        } else if item.isFolder {
             Button("Open") { DockModel.shared.open(item) }
         } else {
             Button(item.isRunning ? "Show" : "Open") { DockModel.shared.open(item) }

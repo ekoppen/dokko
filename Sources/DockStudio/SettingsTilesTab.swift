@@ -23,7 +23,8 @@ extension SettingsView {
     @ViewBuilder
     var tilesTab: some View {
         Section {
-            Toggle("Show tiles", isOn: $tileStore.enabled)
+            featureRow("rectangle.split.3x1", "Show tiles",
+                       "Small widgets beside the dock or at the screen edge.", $tileStore.enabled)
             sideThemePicker("Left tiles theme", $tileStore.leftTheme)
             sideThemePicker("Right tiles theme", $tileStore.rightTheme)
             DisclosureGroup("Spacing") {
@@ -67,7 +68,7 @@ extension SettingsView {
             if tileStore.tiles.isEmpty {
                 note("No tiles yet. Use Add tile above.")
             } else {
-                note("Click a tile to edit it. Drag a tile onto another one to put it there (also to the other side).")
+                note("Click a tile to edit it. Drag a tile onto another one to put it there (also to the other side), or out of this window to delete it.")
             }
         } header: {
             sectionHeader("Your tiles", "square.grid.2x2")
@@ -96,7 +97,10 @@ extension SettingsView {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 10)], spacing: 10) {
             ForEach(tileStore.tiles) { tile in
                 tileCard(tile)
-                    .draggable(tile.id.uuidString)
+                    .draggable({
+                        DragOut.watch { pendingDelete = .tile(tile.id) }
+                        return tile.id.uuidString
+                    }())
                     .dropDestination(for: String.self) { ids, _ in
                         guard let s = ids.first, let id = UUID(uuidString: s) else { return false }
                         withAnimation { tileStore.move(id, before: tile.id) }

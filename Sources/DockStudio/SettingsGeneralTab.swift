@@ -7,10 +7,25 @@ extension SettingsView {
     @ViewBuilder
     var generalTab: some View {
         Section {
-            Toggle("Use Dokko as my dock", isOn: $store.dockEnabled)
-            note("While Dokko's dock is shown, the macOS Dock is hidden.")
+            featureRow("dock.rectangle", "Use Dokko as my dock",
+                       "While Dokko's dock is shown, the macOS Dock is hidden.", $store.dockEnabled)
         } header: {
             sectionHeader("Dokko", "dock.rectangle")
+        }
+
+        Section {
+            featureRow("arrow.down.circle", "Downloads",
+                       "Your Downloads folder at the end of the dock. Click to open it in Finder.",
+                       $prefs.showDownloads)
+            featureRow("trash", "Trash", "The Trash at the end of the dock.", $prefs.showTrash)
+            featureRow("clock.arrow.circlepath", "Recent apps",
+                       "Apps you recently quit that aren't in the dock.", $prefs.showRecents)
+            if prefs.showRecents {
+                Stepper("Number of recent apps: \(prefs.recentCount)", value: $prefs.recentCount, in: 1...10)
+            }
+            note("Drag an app out of the dock to remove it.")
+        } header: {
+            sectionHeader("In the dock", "dock.arrow.down.rectangle")
         }
 
         Section {
@@ -39,7 +54,8 @@ extension SettingsView {
         }
 
         Section {
-            Toggle("Follow wallpaper", isOn: $store.followWallpaper)
+            featureRow("photo", "Follow wallpaper",
+                       "Take the dock colors from your wallpaper whenever it changes.", $store.followWallpaper)
             if store.followWallpaper {
                 Picker("Apply colors to", selection: $store.followApplyToCurrent) {
                     Text("Selected theme").tag(true)
@@ -62,7 +78,8 @@ extension SettingsView {
 
         Section {
             LabeledContent("Current version", value: updater.currentVersion)
-            Toggle("Check for updates at launch", isOn: $updater.autoCheck)
+            featureRow("arrow.down.circle", "Check for updates at launch",
+                       "Looks for a new version on GitHub when Dokko starts.", $updater.autoCheck)
             HStack {
                 Button("Check for updates") { Task { await updater.check() } }
                     .disabled(updater.busy)

@@ -8,7 +8,8 @@ extension SettingsView {
     @ViewBuilder
     var integrationsTab: some View {
         Section {
-            Toggle("Use Home Assistant", isOn: $ha.config.enabled)
+            featureRow("house", "Use Home Assistant",
+                       "Lights, switches and scenes as buttons in the dock.", $ha.config.enabled)
             if ha.config.enabled {
                 TextField("URL", text: $ha.config.baseURL)
                 SecureField("Access token", text: $tokenInput)
@@ -38,7 +39,8 @@ extension SettingsView {
                 sectionHeader("Button style", "paintbrush")
             }
             Section {
-                Toggle("Update lights when the theme changes", isOn: $ha.config.syncTheme)
+                featureRow("lightbulb", "Update lights when the theme changes",
+                           "Chosen lights take the theme's color.", $ha.config.syncTheme)
                 Picker("Light color", selection: $ha.config.themeColor) {
                     ForEach(HAThemeColor.allCases) { Text($0.label).tag($0) }
                 }
@@ -54,7 +56,8 @@ extension SettingsView {
         }
 
         Section {
-            Toggle("Run scripts when the theme changes", isOn: $store.hooksEnabled)
+            featureRow("terminal", "Run scripts when the theme changes",
+                       "Your own scripts receive the new colors.", $store.hooksEnabled)
             note("Executable scripts in the scripts folder run on every theme change and receive the colors as environment variables. See the README.")
             HStack {
                 Button("Open scripts folder") {
