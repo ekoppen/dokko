@@ -7,7 +7,7 @@ final class Updater: ObservableObject {
     static let shared = Updater()
 
     static let repo = "ekoppen/dokko"
-    private let autoKey = "dockstudio.autoCheckUpdates"
+    private let autoKey = "dokko.autoCheckUpdates"
     private let tokenAccount = "github"
 
     @Published var status = ""
@@ -145,7 +145,7 @@ final class Updater: ObservableObject {
 
             status = "Unpacking…"
             let work = FileManager.default.temporaryDirectory
-                .appendingPathComponent("dockstudio-update-\(UUID().uuidString)")
+                .appendingPathComponent("dokko-update-\(UUID().uuidString)")
             try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
             let zip = work.appendingPathComponent("update.zip")
             try FileManager.default.moveItem(at: tmp, to: zip)

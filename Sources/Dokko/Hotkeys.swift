@@ -277,7 +277,7 @@ private struct InputPopupView: View {
 /// The last places opened via an input field, per action.
 enum Recents {
     static let limit = 8
-    private static func key(_ a: TileAction) -> String { "dockstudio.recent.\(a.rawValue)" }
+    private static func key(_ a: TileAction) -> String { "dokko.recent.\(a.rawValue)" }
 
     static func list(_ a: TileAction) -> [String] {
         UserDefaults.standard.stringArray(forKey: key(a)) ?? []

@@ -1,6 +1,6 @@
 import AppKit
 
-/// Mirrors Dokko's settings to ~/.config/dockstudio/settings.json, so they can be backed up,
+/// Mirrors Dokko's settings to ~/.config/dokko/settings.json, so they can be backed up,
 /// kept in a dotfiles repo or synced between Macs.
 ///
 /// The app keeps using UserDefaults; this file follows every change. At launch the file wins
@@ -9,20 +9,49 @@ import AppKit
 /// Tokens stay in the Keychain and are never written here. Values Dokko changes by itself
 /// (selected theme, recent apps) stay local, so two synced Macs don't keep prompting each other.
 enum ConfigFile {
-    static let url = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent(".config/dockstudio/settings.json")
+    /// ~/.config/dokko: settings file, themes and hooks.
+    static let folder = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".config/dokko", isDirectory: true)
+    static let url = folder.appendingPathComponent("settings.json")
+    /// Prefix of Dokko's UserDefaults keys; the file leaves it out.
+    private static let prefix = "dokko."
+    private static let oldPrefix = "dockstudio."   // before v0.37
+    private static let oldDomain = "nl.doorkoppen.dockstudio"   // bundle id before v0.37
+
+    /// Takes over the settings of versions before v0.37 (other bundle id, keys starting with "dockstudio.").
+    static func migrateDefaults() {
+        let d = UserDefaults.standard
+        guard !d.bool(forKey: "dokko.migrated") else { return }
+        var old = d.dictionaryRepresentation()   // `swift run` builds used this domain with the old names
+        if let o = UserDefaults(suiteName: oldDomain)?.dictionaryRepresentation() {
+            old.merge(o) { _, fromOldApp in fromOldApp }
+        }
+        for (k, v) in old where k.hasPrefix(oldPrefix) {
+            let nk = prefix + k.dropFirst(oldPrefix.count)
+            if d.object(forKey: nk) == nil { d.set(v, forKey: nk) }
+        }
+        d.set(true, forKey: "dokko.migrated")
+    }
+
+    /// Moves the folder of older versions (~/.config/dockstudio) to ~/.config/dokko.
+    static func migrateFolder() {
+        let fm = FileManager.default
+        let old = folder.deletingLastPathComponent().appendingPathComponent("dockstudio", isDirectory: true)
+        guard fm.fileExists(atPath: old.path), !fm.fileExists(atPath: folder.path) else { return }
+        do { try fm.moveItem(at: old, to: folder) } catch { NSLog("Dokko: couldn't move \(old.path): \(error)") }
+    }
 
     /// Stored as JSON-encoded Data in UserDefaults; written as readable JSON in the file.
     private static let dataKeys: Set<String> = [
-        "dockstudio.themes", "dockstudio.dockprefs", "dockstudio.ha", "dockstudio.spaces", "dockstudio.tiles",
+        "dokko.themes", "dokko.dockprefs", "dokko.ha", "dokko.spaces", "dokko.tiles",
     ]
     /// Per-Mac state that should not travel with the settings.
     private static let localKeys: Set<String> = [
-        "dockstudio.onboarded", "dockstudio.didModifyDock", "dockstudio.prevAutohide", "dockstudio.settingsFloating",
-        "dockstudio.selected",
+        "dokko.onboarded", "dokko.didModifyDock", "dokko.prevAutohide", "dokko.settingsFloating",
+        "dokko.selected", "dokko.migrated",
     ]
     /// Local fields inside a data key.
-    private static let localFields: [String: [String]] = ["dockstudio.dockprefs": ["recent"]]
+    private static let localFields: [String: [String]] = ["dokko.dockprefs": ["recent"]]
     private static var asking = false
 
     private static var lastText: String?
@@ -33,6 +62,8 @@ enum ConfigFile {
 
     /// Call before any store reads UserDefaults.
     static func load() {
+        migrateFolder()
+        migrateDefaults()
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { return }
         guard apply(text) else {
             NSLog("Dokko: \(url.path) is not valid JSON; keeping the current settings")
@@ -46,7 +77,11 @@ enum ConfigFile {
     static func apply(_ text: String) -> Bool {
         guard let obj = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] else { return false }
         let d = UserDefaults.standard
-        for (key, value) in obj where key.hasPrefix("dockstudio.") && !localKeys.contains(key) {
+        for (name, value) in obj {
+            // Files from v0.36 still have the old prefix.
+            let bare = name.hasPrefix(oldPrefix) ? String(name.dropFirst(oldPrefix.count)) : name
+            let key = bare.hasPrefix(prefix) ? bare : prefix + bare
+            guard !localKeys.contains(key) else { continue }
             if dataKeys.contains(key) {
                 var value = value
                 // Keep this Mac's local fields.
@@ -71,7 +106,8 @@ enum ConfigFile {
     static func render() -> String? {
         var out: [String: Any] = [:]
         for (key, value) in UserDefaults.standard.dictionaryRepresentation()
-        where key.hasPrefix("dockstudio.") && !localKeys.contains(key) {
+        where key.hasPrefix(prefix) && !localKeys.contains(key) {
+            let name = String(key.dropFirst(prefix.count))
             if dataKeys.contains(key) {
                 if let data = value as? Data,
                    var json = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) {
@@ -79,10 +115,10 @@ enum ConfigFile {
                         for f in fields { dict[f] = nil }
                         json = dict
                     }
-                    out[key] = json
+                    out[name] = json
                 }
             } else if JSONSerialization.isValidJSONObject([value]) {
-                out[key] = value
+                out[name] = value
             }
         }
         guard let data = try? JSONSerialization.data(withJSONObject: out,

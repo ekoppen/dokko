@@ -45,7 +45,7 @@ enum SettingsWindow {
 
     /// Applies "pin" and app-switch behavior to the settings window.
     static func apply() {
-        let floating = UserDefaults.standard.bool(forKey: "dockstudio.settingsFloating")
+        let floating = UserDefaults.standard.bool(forKey: "dokko.settingsFloating")
         for w in NSApp.windows where isSettings(w) {
             w.hidesOnDeactivate = false
             w.level = floating ? .floating : .normal
@@ -100,7 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct DockStudioApp: App {
+struct DokkoApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
     @ObservedObject private var store: ThemeStore
 

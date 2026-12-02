@@ -49,8 +49,8 @@ Settings > General.
   input field, also via a hotkey. Tab completes paths, and the arrow keys pick a recent place.
 - **Desktops (Spaces):** every desktop can have its own theme and hide apps (Settings > General,
   or right-click an app > "Hide on this desktop").
-- **Themes as files:** JSON in `~/.config/dockstudio/themes`, handy for your dotfiles.
-- **Hooks:** scripts in `~/.config/dockstudio/hooks` run on every theme change, with the colors as
+- **Themes as files:** JSON in `~/.config/dokko/themes`, handy for your dotfiles.
+- **Hooks:** scripts in `~/.config/dokko/hooks` run on every theme change, with the colors as
   environment variables.
 - **Home Assistant:** lights, switches and scenes as dock icons, and lights that follow the theme
   color.
@@ -74,12 +74,15 @@ Version numbers are compared per part as whole numbers, so `0.17` comes after `0
 
 - **Accessibility:** needed for keeping space free and smart hide. Full-screen detection also
   works without it. With `swift run`, grant it to Terminal; with `Dokko.app`, to Dokko.
+- **Coming from v0.36 or older:** the app id changed to `nl.doorkoppen.dokko`, so macOS asks for
+  Accessibility again. Your settings and tokens are taken over automatically. You can remove the
+  old "Dokko" entry from the Accessibility list.
 - **Local network:** for Home Assistant.
 - **Keychain:** Home Assistant and tile tokens are stored there, never in a file or in git.
 
 ## Settings file (backup and sync)
 
-All settings are mirrored to `~/.config/dockstudio/settings.json` (readable JSON), so you can back
+All settings are mirrored to `~/.config/dokko/settings.json` (readable JSON), so you can back
 them up, keep them in a dotfiles repo or sync them between Macs (git, iCloud Drive, Syncthing).
 
 - Dokko rewrites the file after every change and reads it at launch: the file wins.
@@ -107,9 +110,10 @@ them up, keep them in a dotfiles repo or sync them between Macs (git, iCloud Dri
 
 ## Hooks
 
-Executable scripts (`chmod +x`) in `~/.config/dockstudio/hooks` get these variables:
-`DOCKSTUDIO_THEME`, `DOCKSTUDIO_BG`, `DOCKSTUDIO_SURFACE`, `DOCKSTUDIO_FG`,
-`DOCKSTUDIO_ACCENT`, `DOCKSTUDIO_SECONDARY`, `DOCKSTUDIO_WALLPAPER`.
+Executable scripts (`chmod +x`) in `~/.config/dokko/hooks` get these variables:
+`DOKKO_THEME`, `DOKKO_BG`, `DOKKO_SURFACE`, `DOKKO_FG`,
+`DOKKO_ACCENT`, `DOKKO_SECONDARY`, `DOKKO_WALLPAPER`. The old `DOCKSTUDIO_*` names still work.
+Older versions used `~/.config/dockstudio`; Dokko moves that folder to `~/.config/dokko` once.
 
 ## If the real Dock stays hidden (e.g. after a crash)
 

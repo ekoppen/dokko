@@ -31,7 +31,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
 <plist version="1.0">
 <dict>
   <key>CFBundleName</key><string>Dokko</string>
-  <key>CFBundleIdentifier</key><string>nl.doorkoppen.dockstudio</string>
+  <key>CFBundleIdentifier</key><string>nl.doorkoppen.dokko</string>
   <key>CFBundleExecutable</key><string>Dokko</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleVersion</key><string>$VERSION</string>

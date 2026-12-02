@@ -1,11 +1,10 @@
 import Foundation
 
-/// Runs scripts from ~/.config/dockstudio/hooks when the theme changes.
+/// Runs scripts from ~/.config/dokko/hooks when the theme changes.
 /// Only executable files (chmod +x) are run, in alphabetical order.
 enum HookRunner {
     static var folder: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".config/dockstudio/hooks", isDirectory: true)
+        ConfigFile.folder.appendingPathComponent("hooks", isDirectory: true)
     }
 
     /// Creates the folder with a (non-executable) example script.
@@ -18,15 +17,15 @@ enum HookRunner {
             #!/bin/bash
             # Example hook. Make it executable with: chmod +x 00-example.sh
             # Runs on every theme change, with these variables:
-            #   DOCKSTUDIO_THEME      theme name
-            #   DOCKSTUDIO_BG         background color   (#rrggbb)
-            #   DOCKSTUDIO_SURFACE    surface color
-            #   DOCKSTUDIO_FG         foreground color
-            #   DOCKSTUDIO_ACCENT     accent color
-            #   DOCKSTUDIO_SECONDARY  secondary accent color
-            #   DOCKSTUDIO_WALLPAPER  path to the wallpaper (only when following the wallpaper)
+            #   DOKKO_THEME      theme name
+            #   DOKKO_BG         background color   (#rrggbb)
+            #   DOKKO_SURFACE    surface color
+            #   DOKKO_FG         foreground color
+            #   DOKKO_ACCENT     accent color
+            #   DOKKO_SECONDARY  secondary accent color
+            #   DOKKO_WALLPAPER  path to the wallpaper (only when following the wallpaper)
 
-            echo "$(date): $DOCKSTUDIO_THEME accent=$DOCKSTUDIO_ACCENT" >> /tmp/dockstudio-hook.log
+            echo "$(date): $DOKKO_THEME accent=$DOKKO_ACCENT" >> /tmp/dokko-hook.log
             """
             try? text.write(to: example, atomically: true, encoding: .utf8)
         }
@@ -38,13 +37,12 @@ enum HookRunner {
 
         let p = theme.effectivePalette
         var env = ProcessInfo.processInfo.environment
-        env["DOCKSTUDIO_THEME"] = theme.name
-        env["DOCKSTUDIO_BG"] = p.background
-        env["DOCKSTUDIO_SURFACE"] = p.surface
-        env["DOCKSTUDIO_FG"] = p.foreground
-        env["DOCKSTUDIO_ACCENT"] = p.accent
-        env["DOCKSTUDIO_SECONDARY"] = p.secondary
-        env["DOCKSTUDIO_WALLPAPER"] = wallpaper?.path ?? ""
+        let vars = ["THEME": theme.name, "BG": p.background, "SURFACE": p.surface, "FG": p.foreground,
+                    "ACCENT": p.accent, "SECONDARY": p.secondary, "WALLPAPER": wallpaper?.path ?? ""]
+        for (k, v) in vars {
+            env["DOKKO_\(k)"] = v
+            env["DOCKSTUDIO_\(k)"] = v   // old name, for existing scripts
+        }
 
         let dir = folder
         DispatchQueue.global(qos: .utility).async {

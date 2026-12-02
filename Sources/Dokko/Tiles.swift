@@ -196,7 +196,7 @@ final class TileStore: ObservableObject {
     @Published var leftTheme: UUID? { didSet { save() } }
     @Published var rightTheme: UUID? { didSet { save() } }
 
-    private let key = "dockstudio.tiles"
+    private let key = "dokko.tiles"
     private struct Blob: Codable {
         var tiles: [TileConfig]
         var enabled: Bool

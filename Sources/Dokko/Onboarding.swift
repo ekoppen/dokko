@@ -5,14 +5,14 @@ import Combine
 // MARK: Welcome window (first launch, or from the menu bar)
 
 enum Onboarding {
-    private static let doneKey = "dockstudio.onboarded"
+    private static let doneKey = "dokko.onboarded"
     private static var window: NSWindow?
 
     /// Shows the welcome window on a fresh install. Existing users (who already have settings) skip it.
     static func showIfNeeded() {
         let d = UserDefaults.standard
         guard !d.bool(forKey: doneKey) else { return }
-        if d.object(forKey: "dockstudio.enabled") != nil {   // used Dokko before this window existed
+        if d.object(forKey: "dokko.enabled") != nil {   // used Dokko before this window existed
             d.set(true, forKey: doneKey)
             return
         }

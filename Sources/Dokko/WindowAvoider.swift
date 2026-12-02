@@ -22,7 +22,7 @@ final class WindowAvoider {
     static let shared = WindowAvoider()
 
     private var timer: Timer?
-    private let queue = DispatchQueue(label: "dockstudio.windowavoider", qos: .utility)
+    private let queue = DispatchQueue(label: "dokko.windowavoider", qos: .utility)
     private var busy = false
     private static var didPrompt = false
 

@@ -5,14 +5,14 @@ import UniformTypeIdentifiers
 final class ThemeStore: ObservableObject {
     static let shared = ThemeStore()
 
-    private let themesKey = "dockstudio.themes"
-    private let selectedKey = "dockstudio.selected"
-    private let enabledKey = "dockstudio.enabled"
-    private let modeKey = "dockstudio.windowMode"
-    private let followKey = "dockstudio.followWallpaper"
-    private let followStyleKey = "dockstudio.followStyle"
-    private let followApplyKey = "dockstudio.followApplyToCurrent"
-    private let hooksKey = "dockstudio.hooksEnabled"
+    private let themesKey = "dokko.themes"
+    private let selectedKey = "dokko.selected"
+    private let enabledKey = "dokko.enabled"
+    private let modeKey = "dokko.windowMode"
+    private let followKey = "dokko.followWallpaper"
+    private let followStyleKey = "dokko.followStyle"
+    private let followApplyKey = "dokko.followApplyToCurrent"
+    private let hooksKey = "dokko.hooksEnabled"
 
     @Published var themes: [DockTheme] { didSet { save() } }
     @Published var selectedID: UUID {

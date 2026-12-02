@@ -72,7 +72,7 @@ struct SettingsView: View {
     @ObservedObject var dockModel = DockModel.shared
     @ObservedObject var spaces = SpaceStore.shared
     @State var updateTokenInput = ""
-    @AppStorage("dockstudio.settingsFloating") var floating = false
+    @AppStorage("dokko.settingsFloating") var floating = false
     @State var tab: SettingsTab = .dock
     @State var search = ""
     @State var tokenInput = ""

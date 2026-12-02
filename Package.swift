@@ -6,14 +6,13 @@ import PackageDescription
 let infoPlist = Context.packageDirectory + "/Resources/Info.plist"
 
 let package = Package(
-    name: "DockStudio",
+    name: "Dokko",
     platforms: [.macOS(.v13)],
-    // The program is called Dokko; the folder/target is still named DockStudio.
-    products: [.executable(name: "Dokko", targets: ["DockStudio"])],
+    products: [.executable(name: "Dokko", targets: ["Dokko"])],
     targets: [
         .executableTarget(
-            name: "DockStudio",
-            path: "Sources/DockStudio",
+            name: "Dokko",
+            path: "Sources/Dokko",
             linkerSettings: [
                 .unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT",
                               "-Xlinker", "__info_plist", "-Xlinker", infoPlist])

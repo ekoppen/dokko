@@ -5,9 +5,10 @@ import Security
 // MARK: Keychain
 
 enum Keychain {
-    private static let service = "dockstudio.homeassistant"
+    private static let service = "dokko.homeassistant"
+    private static let oldService = "dockstudio.homeassistant"   // before v0.37
 
-    private static func base(_ account: String) -> [String: Any] {
+    private static func base(_ account: String, service: String = service) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
          kSecAttrService as String: service,
          kSecAttrAccount as String: account]
@@ -22,7 +23,16 @@ enum Keychain {
     }
 
     static func get(account: String = "token") -> String? {
-        var q = base(account)
+        if let v = read(account, service: service) { return v }
+        // Moves a token saved by a version before v0.37.
+        guard let v = read(account, service: oldService) else { return nil }
+        set(v, account: account)
+        SecItemDelete(base(account, service: oldService) as CFDictionary)
+        return v
+    }
+
+    private static func read(_ account: String, service: String) -> String? {
+        var q = base(account, service: service)
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: AnyObject?
@@ -190,7 +200,7 @@ enum HAIcon {
 final class HAStore: ObservableObject {
     static let shared = HAStore()
 
-    private let key = "dockstudio.ha"
+    private let key = "dokko.ha"
 
     @Published var config: HAConfig {
         didSet {

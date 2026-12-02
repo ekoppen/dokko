@@ -27,7 +27,7 @@ final class SpaceStore: ObservableObject {
     private var mainTheme: UUID? { didSet { save() } }
     private var switching = false
     private var bag = Set<AnyCancellable>()
-    private let key = "dockstudio.spaces"
+    private let key = "dokko.spaces"
 
     private struct Blob: Codable {
         var profiles: [String: Profile]

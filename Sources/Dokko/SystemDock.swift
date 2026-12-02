@@ -2,8 +2,8 @@ import Foundation
 
 /// Hides the real Dock (autohide with a huge delay) and restores it.
 enum SystemDock {
-    private static let modifiedKey = "dockstudio.didModifyDock"
-    private static let prevAutohideKey = "dockstudio.prevAutohide"
+    private static let modifiedKey = "dokko.didModifyDock"
+    private static let prevAutohideKey = "dokko.prevAutohide"
 
     static func hide() {
         let d = UserDefaults.standard

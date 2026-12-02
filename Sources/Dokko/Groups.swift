@@ -69,7 +69,7 @@ final class DockPrefs: ObservableObject {
     /// Recently quit apps, newest first.
     @Published var recent: [String] = [] { didSet { save() } }
 
-    private let key = "dockstudio.dockprefs"
+    private let key = "dokko.dockprefs"
     private struct Blob: Codable {
         var groups: [DockGroup]
         var hidden: [String]

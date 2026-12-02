@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// Theme file in ~/.config/dockstudio/themes
+/// Theme file in ~/.config/dokko/themes
 /// Either a full dock theme ("dock") or a palette with a style.
 struct ThemeFile: Codable {
     var name: String?
@@ -12,8 +12,7 @@ struct ThemeFile: Codable {
 
 extension ThemeStore {
     static var themesFolder: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".config/dockstudio/themes", isDirectory: true)
+        ConfigFile.folder.appendingPathComponent("themes", isDirectory: true)
     }
 
     func createFromPalette(_ np: NamedPalette, style: DockStyle) {
@@ -61,7 +60,7 @@ extension ThemeStore {
             let file = ThemeFile(name: t.name, style: nil, palette: nil, dock: t)
             if let data = try? enc.encode(file), (try? data.write(to: url)) != nil { count += 1 }
         }
-        status = "\(count) themes saved to ~/.config/dockstudio/themes"
+        status = "\(count) themes saved to ~/.config/dokko/themes"
     }
 
     func loadFromFolder() {
