@@ -77,6 +77,18 @@ Version numbers are compared per part as whole numbers, so `0.17` comes after `0
 - **Local network:** for Home Assistant.
 - **Keychain:** Home Assistant and tile tokens are stored there, never in a file or in git.
 
+## Settings file (backup and sync)
+
+All settings are mirrored to `~/.config/dockstudio/settings.json` (readable JSON), so you can back
+them up, keep them in a dotfiles repo or sync them between Macs (git, iCloud Drive, Syncthing).
+
+- Dokko rewrites the file after every change and reads it at launch: the file wins.
+- When another program changes the file while Dokko runs, Dokko asks whether to load it
+  (and restarts) or keep its own settings.
+- Not in the file: tokens (Keychain), and per-Mac state such as the selected theme, recent apps
+  and whether the welcome tour was done.
+- A broken (half-written) file is ignored until it is valid JSON again.
+
 ## Theme file
 
 ```json

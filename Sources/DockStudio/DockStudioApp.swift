@@ -89,6 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HAStore.shared.start()
         Updater.shared.checkOnLaunch()
         TileStore.shared.start()
+        ConfigFile.start()
         Onboarding.showIfNeeded()
     }
 
@@ -101,7 +102,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @main
 struct DockStudioApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
-    @ObservedObject private var store = ThemeStore.shared
+    @ObservedObject private var store: ThemeStore
+
+    init() {
+        ConfigFile.load()   // before any store reads its settings
+        _store = ObservedObject(wrappedValue: ThemeStore.shared)
+    }
 
     var body: some Scene {
         MenuBarExtra("Dokko", systemImage: "dock.rectangle") {
