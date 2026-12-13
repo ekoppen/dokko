@@ -14,6 +14,19 @@ extension SettingsView {
         }
 
         Section {
+            featureRow("laptopcomputer", "Compact on the laptop screen",
+                       "When the main screen is a laptop's own display, Dokko shows no dock. Use the overview hotkey instead; with a herdr agents tile, its status sits in the menu bar.",
+                       $laptop.compactOnBuiltIn)
+            note(LaptopMode.mainScreenIsBuiltIn
+                 ? "This screen is a built-in display: compact mode \(laptop.active ? "is on now" : "would apply here")."
+                 : "This screen is not a built-in display: the dock stays as it is here.")
+            HotKeyField(key: $laptop.overviewHotKey)
+            note("The hotkey opens a large overview of your apps and tiles in the middle of the screen, on any Mac. Type to search, Enter opens, Esc closes. Also in the menu bar menu.")
+        } header: {
+            sectionHeader("Laptop and overview", "laptopcomputer")
+        }
+
+        Section {
             featureRow("arrow.down.circle", "Downloads",
                        "Your Downloads folder at the end of the dock. Click to open it in Finder.",
                        $prefs.showDownloads)

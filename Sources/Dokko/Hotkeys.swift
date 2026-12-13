@@ -143,7 +143,11 @@ final class InputPopup {
         panel = p
         NSApp.activate(ignoringOtherApps: true)
         p.makeKeyAndOrderFront(nil)
-        // SwiftUI's @FocusState fires too early (window not key yet): set focus ourselves once the window is key.
+        Self.focusField(in: p)
+    }
+
+    /// SwiftUI's @FocusState fires too early (window not key yet): set focus ourselves once the window is key.
+    static func focusField(in p: NSPanel) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak p] in
             guard let p, let content = p.contentView, let field = Self.textField(in: content) else { return }
             p.makeKey()

@@ -70,7 +70,15 @@ final class DockWindowController {
 
     /// Applies the current settings to the window and the system Dock.
     func apply() {
-        if store.dockEnabled {
+        if store.dockEnabled && LaptopMode.shared.active {
+            // Compact laptop mode: Dokko stays in charge (macOS Dock hidden), but shows no dock.
+            if !systemDockHidden {
+                systemDockHidden = true
+                SystemDock.hide()
+            }
+            panel?.orderOut(nil)
+            for p in edgePanels.values { p.orderOut(nil) }
+        } else if store.dockEnabled {
             if panel == nil { createPanel() }
             if !systemDockHidden {
                 systemDockHidden = true
@@ -276,7 +284,7 @@ final class DockWindowController {
         let t = store.theme
         for side in TileSide.allCases {
             let w = TileStore.shared.sideWidth(side, main: t, edge: true)
-            guard store.dockEnabled, w > 0 else {
+            guard store.dockEnabled, !LaptopMode.shared.active, w > 0 else {
                 edgePanels[side]?.orderOut(nil)
                 continue
             }

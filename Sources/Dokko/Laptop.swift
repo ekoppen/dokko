@@ -1,0 +1,119 @@
+import SwiftUI
+import AppKit
+import Combine
+
+/// Compact mode for the laptop screen: no dock in view, the overview on a hotkey,
+/// herdr status in the menu bar. Only when the main screen is the built-in one,
+/// so the same settings leave a desktop Mac (or a laptop on a monitor) as it is.
+final class LaptopMode: ObservableObject {
+    static let shared = LaptopMode()
+
+    @Published var compactOnBuiltIn = false { didSet { save(); refresh() } }
+    @Published var overviewHotKey: HotKey? = nil { didSet { save(); TileStore.shared.registerHotKeys() } }
+    /// True while compact mode applies (setting on and the main screen is built-in).
+    @Published private(set) var active = false
+
+    private let key = "dokko.laptop"
+    private struct Blob: Codable {
+        var compactOnBuiltIn: Bool?
+        var overviewHotKey: HotKey?
+    }
+    private var bag = Set<AnyCancellable>()
+
+    init() {
+        if let data = UserDefaults.standard.data(forKey: key),
+           let b = try? JSONDecoder().decode(Blob.self, from: data) {
+            compactOnBuiltIn = b.compactOnBuiltIn ?? false
+            overviewHotKey = b.overviewHotKey
+        }
+        active = Self.compute(compactOnBuiltIn)
+    }
+
+    func start() {
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refresh() }
+            .store(in: &bag)
+        MenuBarStatus.shared.start()
+    }
+
+    private func save() {
+        let b = Blob(compactOnBuiltIn: compactOnBuiltIn, overviewHotKey: overviewHotKey)
+        if let data = try? JSONEncoder().encode(b) { UserDefaults.standard.set(data, forKey: key) }
+    }
+
+    private func refresh() {
+        let now = Self.compute(compactOnBuiltIn)
+        if now != active { active = now }
+        DockWindowController.shared.apply()
+    }
+
+    /// Is the main screen (the one with the menu bar) the Mac's own display?
+    static var mainScreenIsBuiltIn: Bool {
+        guard let n = NSScreen.screens.first?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
+        else { return false }
+        return CGDisplayIsBuiltin(n.uint32Value) != 0
+    }
+
+    private static func compute(_ setting: Bool) -> Bool { setting && mainScreenIsBuiltIn }
+}
+
+/// G: herdr status in the menu bar while compact mode is on. Follows the first herdr tile.
+final class MenuBarStatus {
+    static let shared = MenuBarStatus()
+    private var item: NSStatusItem?
+    private var bag = Set<AnyCancellable>()
+
+    func start() {
+        LaptopMode.shared.$active.map { _ in () }
+            .merge(with: TileData.shared.objectWillChange, TileStore.shared.objectWillChange)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in DispatchQueue.main.async { self?.update() } }   // after the change lands
+            .store(in: &bag)
+        update()
+    }
+
+    private var tile: TileConfig? { TileStore.shared.tiles.first { $0.kind == .herdr } }
+
+    private func update() {
+        guard LaptopMode.shared.active, TileStore.shared.enabled, let t = tile else {
+            if let item { NSStatusBar.system.removeStatusItem(item) }
+            item = nil
+            return
+        }
+        let s = item ?? NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item = s
+        let v = TileStore.shared.value(for: t)
+        let image = NSImage(systemSymbolName: v.symbol ?? t.symbol, accessibilityDescription: "Agents")
+        image?.isTemplate = v.tint == nil
+        s.button?.image = v.tint.map { tint in
+            image?.withSymbolConfiguration(.init(paletteColors: [NSColor(tint.color)])) } ?? image
+        s.button?.imagePosition = .imageLeading
+        s.button?.title = " " + v.text
+        s.menu = menu(for: t)
+    }
+
+    private func menu(for t: TileConfig) -> NSMenu {
+        let m = NSMenu()
+        let agents = TileData.shared.herdr
+        if agents.isEmpty { m.addItem(withTitle: "No agents (is herdr running?)", action: nil, keyEquivalent: "") }
+        for a in agents {
+            m.addItem(ClosureMenuItem("\(a.needsYou ? "● " : "")\(a.title) — \(a.statusLabel)") { Herdr.open(t, agent: a) })
+        }
+        m.addItem(.separator())
+        m.addItem(ClosureMenuItem("Open \(t.command.isEmpty ? "Terminal" : t.command)") { Herdr.open(t, agent: nil) })
+        return m
+    }
+}
+
+/// A menu item that runs a closure.
+final class ClosureMenuItem: NSMenuItem {
+    private let run: () -> Void
+    init(_ title: String, _ run: @escaping () -> Void) {
+        self.run = run
+        super.init(title: title, action: #selector(fire), keyEquivalent: "")
+        target = self
+    }
+    required init(coder: NSCoder) { fatalError("not used") }
+    @objc private func fire() { run() }
+}

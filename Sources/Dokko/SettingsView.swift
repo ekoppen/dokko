@@ -69,6 +69,7 @@ struct SettingsView: View {
     @ObservedObject var ha = HAStore.shared
     @ObservedObject var updater = Updater.shared
     @ObservedObject var prefs = DockPrefs.shared
+    @ObservedObject var laptop = LaptopMode.shared
     @ObservedObject var dockModel = DockModel.shared
     @ObservedObject var spaces = SpaceStore.shared
     @State var updateTokenInput = ""

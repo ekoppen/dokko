@@ -88,6 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         NSApp.activate(ignoringOtherApps: true)
         DockWindowController.shared.start()
+        LaptopMode.shared.start()
         WindowAvoider.shared.start()
         WallpaperWatcher.shared.start()
         HAStore.shared.start()
@@ -131,6 +132,7 @@ struct MenuContent: View {
 
     var body: some View {
         Toggle("Use Dokko as my dock", isOn: $store.dockEnabled)
+        Button("Show overview") { Overview.shared.toggle() }
         Button("Settings…") {
             openWindow(id: "settings")
             NSApp.activate(ignoringOtherApps: true)

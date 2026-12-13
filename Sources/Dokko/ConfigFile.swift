@@ -44,6 +44,7 @@ enum ConfigFile {
     /// Stored as JSON-encoded Data in UserDefaults; written as readable JSON in the file.
     private static let dataKeys: Set<String> = [
         "dokko.themes", "dokko.dockprefs", "dokko.ha", "dokko.spaces", "dokko.tiles",
+        "dokko.laptop",
     ]
     /// Per-Mac state that should not travel with the settings.
     private static let localKeys: Set<String> = [

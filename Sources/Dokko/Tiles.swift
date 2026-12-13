@@ -254,12 +254,14 @@ final class TileStore: ObservableObject {
         DispatchQueue.main.async { self.registerHotKeys() }
     }
 
-    private func registerHotKeys() {
-        let list: [(HotKey, () -> Void)] = enabled ? tiles.compactMap { t in
+    /// All of Dokko's hotkeys: the tiles' and the overview's (registering replaces the whole set).
+    func registerHotKeys() {
+        var list: [(HotKey, () -> Void)] = enabled ? tiles.compactMap { t in
             guard let k = t.hotkey, t.clickable else { return nil }
             let id = t.id
             return (k, { TileStore.shared.tiles.first { $0.id == id }.map(TileStore.shared.perform) })
         } : []
+        if let k = LaptopMode.shared.overviewHotKey { list.append((k, { Overview.shared.toggle() })) }
         HotKeys.shared.register(list)
     }
 

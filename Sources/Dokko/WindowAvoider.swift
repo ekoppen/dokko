@@ -57,7 +57,7 @@ final class WindowAvoider {
         let controller = DockWindowController.shared
         let mode = store.windowMode
 
-        guard store.dockEnabled else {
+        guard store.dockEnabled, !LaptopMode.shared.active else {
             controller.setWantsHidden(false)
             controller.setFullScreenHidden(false)
             return
