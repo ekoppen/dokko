@@ -6,7 +6,7 @@ import AppKit
 enum TileSide: String, Codable, CaseIterable { case left, right }
 
 enum TileKind: String, Codable, CaseIterable, Identifiable {
-    case ha, shell, http, vpn, system, claude, herdr, clock, weather, button
+    case ha, shell, http, vpn, system, claude, herdr, clock, weather, button, stack
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -20,14 +20,15 @@ enum TileKind: String, Codable, CaseIterable, Identifiable {
         case .clock: return "Clock"
         case .weather: return "Weather"
         case .button: return "Button"
+        case .stack: return "Special folder"
         }
     }
     /// Sources with a unit and an adjustable ring.
     var hasNumericValue: Bool { self == .ha || self == .shell || self == .http }
     /// Sources where the user picks the display (value/ring/status).
-    var choosesDisplay: Bool { !(self == .clock || self == .weather || self == .button) }
+    var choosesDisplay: Bool { !(self == .clock || self == .weather || self == .button || self == .stack) }
     /// Sources that are fetched periodically.
-    var hasInterval: Bool { !(self == .clock || self == .button) }
+    var hasInterval: Bool { !(self == .clock || self == .button || self == .stack) }
 }
 
 enum TileAction: String, Codable, CaseIterable, Identifiable {
@@ -104,13 +105,14 @@ struct TileConfig: Codable, Identifiable, Equatable {
     var hotkey: HotKey? = nil       // hotkey that does the same as a click
     var span = 1                    // width in tile units (1-6)
     var textScale = 1.0             // text size of the output on a wide herdr tile
+    var stack: StackKind = .downloads   // special folder
 
     /// Herdr tiles always respond to a click: they jump to the agent that needs you.
-    var clickable: Bool { action != .none || kind == .herdr }
+    var clickable: Bool { action != .none || kind == .herdr || kind == .stack }
 
     enum CodingKeys: String, CodingKey {
         case id, title, kind, side, symbol, display, entity, command, url, jsonPath
-        case metric, period, unit, lo, hi, interval, color, action, actionTarget, timezone, place, edge, hotkey, span, textScale
+        case metric, period, unit, lo, hi, interval, color, action, actionTarget, timezone, place, edge, hotkey, span, textScale, stack
     }
 
     init() {}
@@ -142,6 +144,7 @@ struct TileConfig: Codable, Identifiable, Equatable {
         hotkey = try? c.decode(HotKey.self, forKey: .hotkey)
         span = min(max(c.get(.span, 1), 1), 6)
         textScale = min(max(c.get(.textScale, 1.0), 1.0), 2.5)
+        stack = c.get(.stack, StackKind.downloads)
     }
 }
 
@@ -197,7 +200,7 @@ final class TileStore: ObservableObject {
     static let shared = TileStore()
     static let defaultGap = 12.0
 
-    @Published var tiles: [TileConfig] { didSet { save(); registerHotKeys() } }
+    @Published var tiles: [TileConfig] { didSet { save(); registerHotKeys(); ClipboardHistory.syncLater() } }
     /// Distance between dock and tiles, per side.
     @Published var gapLeft: Double { didSet { save() } }
     @Published var gapRight: Double { didSet { save() } }
@@ -305,7 +308,7 @@ final class TileStore: ObservableObject {
     // Values
 
     func value(for t: TileConfig) -> TileValue {
-        if t.kind == .clock || t.kind == .button { return TileValue(text: "") }
+        if t.kind == .clock || t.kind == .button || t.kind == .stack { return TileValue(text: "") }
         if t.kind == .ha {
             guard let s = HAStore.shared.states[t.entity] else { return TileValue(text: "…") }
             return TileValue.fromString(s, unit: t.unit, lo: t.lo, hi: t.hi)
@@ -329,7 +332,7 @@ final class TileStore: ObservableObject {
     private func tick() {
         guard enabled else { return }
         let now = Date()
-        for t in tiles where t.kind != .ha && t.kind != .clock && t.kind != .button && !running.contains(t.id) {
+        for t in tiles where t.kind.hasInterval && t.kind != .ha && !running.contains(t.id) {
             let due = (lastRun[t.id].map { now.timeIntervalSince($0) } ?? .infinity) >= max(t.interval, 5)
             guard due else { continue }
             running.insert(t.id)
@@ -349,6 +352,7 @@ final class TileStore: ObservableObject {
 
     func perform(_ t: TileConfig) {
         if t.kind == .herdr && t.action == .none { Herdr.open(t); return }
+        if t.kind == .stack && t.action == .none { Stacks.click(t.stack); return }
         if t.action == .goTo || t.action == .connect { InputPopup.shared.show(t); return }
         var target = t.actionTarget.trimmingCharacters(in: .whitespacesAndNewlines)
         guard t.action != .none, !target.isEmpty else { return }
@@ -377,7 +381,7 @@ final class TileStore: ObservableObject {
 
     // Preset tiles
 
-    enum Preset { case printer, vpn, claude, herdr, cpu, battery, command, url, clock, weather, folder, server, goTo, connect }
+    enum Preset { case printer, vpn, claude, herdr, downloads, trash, clipboard, cpu, battery, command, url, clock, weather, folder, server, goTo, connect }
 
     func add(_ p: Preset) {
         var t = TileConfig()
@@ -388,6 +392,9 @@ final class TileStore: ObservableObject {
             t.title = "VPN"; t.kind = .vpn; t.symbol = "lock.shield.fill"; t.display = .status; t.interval = 15
         case .claude:
             t.title = "Claude"; t.kind = .claude; t.symbol = "sparkles"; t.display = .value; t.hi = 0; t.interval = 60
+        case .downloads, .trash, .clipboard:
+            let k: StackKind = p == .downloads ? .downloads : p == .trash ? .trash : .clipboard
+            t.title = k == .clipboard ? "Clipboard" : k.label; t.kind = .stack; t.stack = k; t.symbol = k.symbol
         case .herdr:
             t.title = "Agents"; t.kind = .herdr; t.symbol = "terminal.fill"; t.display = .ring; t.interval = 5
             t.command = "Terminal"
@@ -455,7 +462,7 @@ enum TileProviders {
         case .claude: return claude(t)
         case .herdr: return Herdr.fetch(t)
         case .weather: return await weather(t)
-        case .clock, .button: return nil
+        case .clock, .button, .stack: return nil
         }
     }
 
@@ -742,7 +749,10 @@ struct TileView: View {
             TileStore.shared.perform(tile)
         }
         .help(tile.clickable ? tile.title : "")
-        .contextMenu { if tile.kind == .herdr { HerdrMenu(tile: tile) } }
+        .contextMenu {
+            if tile.kind == .herdr { HerdrMenu(tile: tile) }
+            if tile.kind == .stack { StackMenu(kind: tile.stack) }
+        }
     }
 
     @ViewBuilder
@@ -750,7 +760,7 @@ struct TileView: View {
         switch tile.kind {
         case .clock:
             ClockTileContent(tile: tile, size: size, fg: fg)
-        case .button:
+        case .button, .stack:
             VStack(spacing: 3) {
                 TileGlyph(name: tile.symbol, size: size * 0.4, color: accent)
                 Text(tile.title)

@@ -17,7 +17,11 @@ extension SettingsView {
             featureRow("arrow.down.circle", "Downloads",
                        "Your Downloads folder at the end of the dock. Click to open it in Finder.",
                        $prefs.showDownloads)
+            featureRow("list.clipboard", "Clipboard history",
+                       "The last 20 texts you copied. Click to copy one again. Kept in memory only; secrets from password managers are skipped.",
+                       $prefs.showClipboard)
             featureRow("trash", "Trash", "The Trash at the end of the dock.", $prefs.showTrash)
+            note("Right-click Downloads, Clipboard or Trash for more. They are also available as tiles, so you can place and style them apart from the dock.")
             featureRow("clock.arrow.circlepath", "Recent apps",
                        "Apps you recently quit that aren't in the dock.", $prefs.showRecents)
             if prefs.showRecents {

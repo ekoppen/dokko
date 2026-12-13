@@ -64,6 +64,7 @@ final class DockPrefs: ObservableObject {
     @Published var customIcons: [String: String] { didSet { save() } }   // app path -> image path or symbol
     @Published var showTrash = true { didSet { save() } }
     @Published var showDownloads = false { didSet { save() } }
+    @Published var showClipboard = false { didSet { save(); ClipboardHistory.syncLater() } }
     @Published var showRecents = false { didSet { save() } }
     @Published var recentCount = 3 { didSet { save() } }
     /// Recently quit apps, newest first.
@@ -77,6 +78,7 @@ final class DockPrefs: ObservableObject {
         var customIcons: [String: String]?
         var showTrash: Bool?
         var showDownloads: Bool?
+        var showClipboard: Bool?
         var showRecents: Bool?
         var recentCount: Int?
         var recent: [String]?
@@ -91,6 +93,7 @@ final class DockPrefs: ObservableObject {
             customIcons = b.customIcons ?? [:]
             showTrash = b.showTrash ?? true
             showDownloads = b.showDownloads ?? false
+            showClipboard = b.showClipboard ?? false
             showRecents = b.showRecents ?? false
             recentCount = b.recentCount ?? 3
             recent = b.recent ?? []
@@ -104,7 +107,8 @@ final class DockPrefs: ObservableObject {
 
     private func save() {
         let b = Blob(groups: groups, hidden: hidden, extra: extra, customIcons: customIcons,
-                     showTrash: showTrash, showDownloads: showDownloads, showRecents: showRecents,
+                     showTrash: showTrash, showDownloads: showDownloads,
+                     showClipboard: showClipboard, showRecents: showRecents,
                      recentCount: recentCount, recent: recent)
         if let data = try? JSONEncoder().encode(b) {
             UserDefaults.standard.set(data, forKey: key)
@@ -269,6 +273,8 @@ struct ItemContextMenu: View {
             Button("Toggle") { DockModel.shared.open(item) }
             Divider()
             groupMenu
+        } else if let kind = StackKind(rawValue: item.id) {
+            StackMenu(kind: kind)
         } else if item.isFolder {
             Button("Open") { DockModel.shared.open(item) }
         } else {

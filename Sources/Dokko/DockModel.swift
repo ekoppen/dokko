@@ -137,7 +137,7 @@ final class DockModel: ObservableObject {
             result = grouped
         }
 
-        // Downloads and Trash
+        // Downloads, clipboard history and Trash
         let home = FileManager.default.homeDirectoryForCurrentUser
         if prefs.showDownloads {
             let dl = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
@@ -145,6 +145,11 @@ final class DockModel: ObservableObject {
             result.append(DockItem(id: "downloads", name: "Downloads", url: dl,
                                    icon: NSWorkspace.shared.icon(forFile: dl.path),
                                    isRunning: false, isFolder: true))
+        }
+        if prefs.showClipboard {
+            result.append(DockItem(id: StackKind.clipboard.rawValue, name: "Clipboard",
+                                   url: URL(fileURLWithPath: "/"), icon: NSImage(),
+                                   isRunning: false, isFolder: true, customSymbol: StackKind.clipboard.symbol))
         }
         if prefs.showTrash {
             let trash = home.appendingPathComponent(".Trash")
@@ -177,7 +182,9 @@ final class DockModel: ObservableObject {
             HAStore.shared.activate(entity)
             return
         }
-        if item.isFolder {
+        if let kind = StackKind(rawValue: item.id) {
+            Stacks.click(kind)
+        } else if item.isFolder {
             NSWorkspace.shared.open(item.url)
         } else {
             if !item.isRunning && ThemeStore.shared.theme.launchBounce {
@@ -217,6 +224,7 @@ enum DragOut {
         guard item.groupID == nil, item.haEntity == nil else { return }
         switch item.id {
         case "downloads": prefs.showDownloads = false
+        case "clipboard": prefs.showClipboard = false
         case "trash": return   // like the macOS Dock: the Trash stays (turn it off in Settings)
         default:
             if prefs.isInDock(item.id) { prefs.unpin(item.id) }

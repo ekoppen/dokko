@@ -51,6 +51,10 @@ extension SettingsView {
                 Button("Clock") { addTile(.clock) }
                 Button("Weather") { addTile(.weather) }
                 Divider()
+                Button("Downloads") { addTile(.downloads) }
+                Button("Trash") { addTile(.trash) }
+                Button("Clipboard history") { addTile(.clipboard) }
+                Divider()
                 Button("Open a folder") { addTile(.folder) }
                 Button("Connect to a server") { addTile(.server) }
                 Button("Go to folder field") { addTile(.goTo) }
@@ -322,6 +326,14 @@ extension SettingsView {
             note("Temperature and conditions via Open-Meteo. No account or key needed.")
         case .button:
             note("This tile only shows a symbol and a title. Choose below what a click does.")
+        case .stack:
+            Picker("Folder", selection: t.stack) {
+                ForEach(StackKind.allCases) { Text($0.label).tag($0) }
+            }
+            note("Click: Downloads and Trash open in Finder, the clipboard shows what you copied (click an item to copy it again). Right-click for more. Keep 'On click' at Nothing for this.")
+            if t.wrappedValue.stack == .clipboard {
+                note("The history holds the last 20 texts you copied, in memory only: it is gone when Dokko quits. Secrets from password managers are skipped.")
+            }
         case .claude:
             Picker("Period", selection: t.period) {
                 Text("Today").tag(ClaudePeriod.day)

@@ -40,6 +40,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSUIElement</key><true/>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
+  <key>NSAppleEventsUsageDescription</key><string>Dokko asks Finder to empty the Trash.</string>
   <key>NSLocalNetworkUsageDescription</key><string>Dokko connects to your Home Assistant on the local network.</string>
 </dict>
 </plist>

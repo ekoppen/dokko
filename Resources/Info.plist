@@ -5,6 +5,8 @@
   <key>CFBundleName</key><string>Dokko</string>
   <key>NSAppTransportSecurity</key>
   <dict><key>NSAllowsArbitraryLoads</key><true/></dict>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>Dokko asks Finder to empty the Trash.</string>
   <key>NSLocalNetworkUsageDescription</key>
   <string>Dokko connects to your Home Assistant on the local network.</string>
 </dict>
