@@ -206,11 +206,19 @@ extension SettingsView {
                 slider("Ring full at", b.hi, 0...1000, unit: "")
             }
             Picker("Width", selection: b.span) {
-                Text("1×").tag(1)
-                Text("2×").tag(2)
-                Text("3×").tag(3)
+                ForEach(1...6, id: \.self) { Text("\($0)×").tag($0) }
             }
             .pickerStyle(.segmented)
+            if t.kind == .herdr && t.span > 1 && !t.entity.isEmpty {
+                Picker("Text size", selection: b.textScale) {
+                    Text("S").tag(1.0)
+                    Text("M").tag(1.3)
+                    Text("L").tag(1.6)
+                    Text("XL").tag(2.0)
+                }
+                .pickerStyle(.segmented)
+                note("Bigger text shows fewer lines.")
+            }
             Toggle("Custom color", isOn: Binding(
                 get: { t.color != nil },
                 set: { on in b.wrappedValue.color = on ? RGBA(0.35, 0.8, 1.0) : nil }

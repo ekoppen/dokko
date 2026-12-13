@@ -104,7 +104,7 @@ enum Herdr {
         v.text = ["blocked": "waiting", "working": "working", "done": "done", "idle": "idle"][a.status] ?? a.status
         v.fraction = nil
         if t.span > 1, let screen = TileProviders.shell("\(cli) agent read '\(a.id)' --lines 40", timeout: 5) {
-            v.output = clean(screen, lines: 5)   // ponytail: 5 lines fit at any icon size
+            v.output = clean(screen, lines: 12)   // the view shows as many as fit
         }
         return v
     }
@@ -141,11 +141,17 @@ struct HerdrOutputContent: View {
     let accent: Color
 
     var body: some View {
+        let pad = size * 0.1
+        let header = size * 0.13
+        let font = size * 0.1 * tile.textScale
+        // Lines that fit below the header; bigger text = fewer lines.
+        let fit = max(1, Int((size - pad * 2 - header * 1.3) / (font * 1.2)))
+        let lines = output.split(separator: "\n").suffix(fit)
         VStack(alignment: .leading, spacing: size * 0.03) {
             HStack(spacing: size * 0.05) {
-                TileGlyph(name: value.symbol ?? tile.symbol, size: size * 0.13, color: accent)
+                TileGlyph(name: value.symbol ?? tile.symbol, size: header, color: accent)
                 Text(tile.title.isEmpty ? tile.entity : tile.title)
-                    .font(.system(size: size * 0.13, weight: .semibold))
+                    .font(.system(size: header, weight: .semibold))
                     .foregroundColor(fg)
                 Spacer(minLength: 2)
                 Text(value.text)
@@ -155,15 +161,15 @@ struct HerdrOutputContent: View {
             .lineLimit(1)
             VStack(alignment: .leading, spacing: 0) {
                 Spacer(minLength: 0)
-                ForEach(Array(output.split(separator: "\n").enumerated()), id: \.offset) { _, line in
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                     Text(String(line)).lineLimit(1)
                 }
             }
-            .font(.system(size: size * 0.1, design: .monospaced))
+            .font(.system(size: font))
             .foregroundColor(fg.opacity(0.8))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
-        .padding(size * 0.1)
+        .padding(pad)
     }
 }
 

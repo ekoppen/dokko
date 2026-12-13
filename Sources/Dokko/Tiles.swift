@@ -102,14 +102,15 @@ struct TileConfig: Codable, Identifiable, Equatable {
     var place = ""                  // weather: place name
     var edge = false                // at the screen edge instead of next to the dock
     var hotkey: HotKey? = nil       // hotkey that does the same as a click
-    var span = 1                    // width in tile units (1-3)
+    var span = 1                    // width in tile units (1-6)
+    var textScale = 1.0             // text size of the output on a wide herdr tile
 
     /// Herdr tiles always respond to a click: they jump to the agent that needs you.
     var clickable: Bool { action != .none || kind == .herdr }
 
     enum CodingKeys: String, CodingKey {
         case id, title, kind, side, symbol, display, entity, command, url, jsonPath
-        case metric, period, unit, lo, hi, interval, color, action, actionTarget, timezone, place, edge, hotkey, span
+        case metric, period, unit, lo, hi, interval, color, action, actionTarget, timezone, place, edge, hotkey, span, textScale
     }
 
     init() {}
@@ -139,7 +140,8 @@ struct TileConfig: Codable, Identifiable, Equatable {
         place = c.get(.place, "")
         edge = c.get(.edge, false)
         hotkey = try? c.decode(HotKey.self, forKey: .hotkey)
-        span = min(max(c.get(.span, 1), 1), 3)
+        span = min(max(c.get(.span, 1), 1), 6)
+        textScale = min(max(c.get(.textScale, 1.0), 1.0), 2.5)
     }
 }
 
