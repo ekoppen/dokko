@@ -102,13 +102,14 @@ struct TileConfig: Codable, Identifiable, Equatable {
     var place = ""                  // weather: place name
     var edge = false                // at the screen edge instead of next to the dock
     var hotkey: HotKey? = nil       // hotkey that does the same as a click
+    var span = 1                    // width in tile units (1-3)
 
     /// Herdr tiles always respond to a click: they jump to the agent that needs you.
     var clickable: Bool { action != .none || kind == .herdr }
 
     enum CodingKeys: String, CodingKey {
         case id, title, kind, side, symbol, display, entity, command, url, jsonPath
-        case metric, period, unit, lo, hi, interval, color, action, actionTarget, timezone, place, edge, hotkey
+        case metric, period, unit, lo, hi, interval, color, action, actionTarget, timezone, place, edge, hotkey, span
     }
 
     init() {}
@@ -138,6 +139,7 @@ struct TileConfig: Codable, Identifiable, Equatable {
         place = c.get(.place, "")
         edge = c.get(.edge, false)
         hotkey = try? c.decode(HotKey.self, forKey: .hotkey)
+        span = min(max(c.get(.span, 1), 1), 3)
     }
 }
 
@@ -147,6 +149,7 @@ struct TileValue: Equatable {
     var ok: Bool? = nil
     var symbol: String? = nil       // source may set the symbol (weather)
     var tint: RGBA? = nil           // source may set the accent color (herdr)
+    var output: String? = nil       // recent terminal output (herdr workspace on a wide tile)
 
     static func number(_ v: Double, unit: String, lo: Double, hi: Double) -> TileValue {
         let s = v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v)
@@ -183,6 +186,7 @@ final class TileData: ObservableObject {
     static let shared = TileData()
     @Published var values: [UUID: TileValue] = [:]
     @Published var herdr: [HerdrAgent] = []
+    @Published var herdrWorkspaces: [String] = []
 }
 
 // MARK: Store
@@ -273,7 +277,8 @@ final class TileStore: ObservableObject {
 
     func sideWidth(_ side: TileSide, main t: DockTheme, edge: Bool = false) -> CGFloat {
         guard enabled else { return 0 }
-        let n = tiles(on: side, edge: edge).count
+        // A wide tile takes the room of `span` tiles including the spacing between them.
+        let n = tiles(on: side, edge: edge).reduce(0) { $0 + $1.span }
         guard n > 0 else { return 0 }
         let th = sideTheme(side, main: t)
         return CGFloat(n) * CGFloat(t.iconSize) + CGFloat(n - 1) * CGFloat(th.spacing)
@@ -711,12 +716,18 @@ struct TileView: View {
         let fg = p.fg.color
         let main = ThemeStore.shared.theme
         let accent = v.tint?.color ?? (main.tintTiles ? main.tintColor : (tile.color ?? p.ac).color)
-        let shape = theme.iconShape.makeShape(size: size)
+        let span = CGFloat(tile.span)
+        let width = size * span + CGFloat(theme.spacing) * (span - 1)
+        let shape = span > 1 && theme.iconShape == .circle ? AnyShape(Capsule()) : theme.iconShape.makeShape(size: size)
         ZStack {
             shape.fill(theme.iconBackgroundEnabled ? theme.iconBackgroundColor.color : fg.opacity(0.10))
-            content(v, fg, accent)
+            if tile.kind == .herdr, tile.span > 1, let out = v.output {
+                HerdrOutputContent(tile: tile, value: v, output: out, size: size, fg: fg, accent: accent)
+            } else {
+                content(v, fg, accent)
+            }
         }
-        .frame(width: size, height: size)
+        .frame(width: width, height: size)
         .shadow(color: .black.opacity(0.25), radius: CGFloat(theme.iconShadow), y: CGFloat(theme.iconShadow) / 3)
         .scaleEffect(flash ? 0.9 : 1)
         .contentShape(Rectangle())

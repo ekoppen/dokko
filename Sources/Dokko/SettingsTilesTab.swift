@@ -205,6 +205,12 @@ extension SettingsView {
                 slider("Ring empty at", b.lo, -100...1000, unit: "")
                 slider("Ring full at", b.hi, 0...1000, unit: "")
             }
+            Picker("Width", selection: b.span) {
+                Text("1×").tag(1)
+                Text("2×").tag(2)
+                Text("3×").tag(3)
+            }
+            .pickerStyle(.segmented)
             Toggle("Custom color", isOn: Binding(
                 get: { t.color != nil },
                 set: { on in b.wrappedValue.color = on ? RGBA(0.35, 0.8, 1.0) : nil }
@@ -288,7 +294,13 @@ extension SettingsView {
                 ForEach(SystemMetric.allCases) { Text($0.label).tag($0) }
             }
         case .herdr:
+            Picker("Workspace", selection: t.entity) {
+                Text("All agents").tag("")
+                ForEach(Array(Set(TileData.shared.herdrWorkspaces + [t.wrappedValue.entity]))
+                    .filter { !$0.isEmpty }.sorted(), id: \.self) { Text($0).tag($0) }
+            }
             TextField("Terminal app", text: t.command)
+            note("With a workspace the tile follows that one agent; at width 2× or 3× it also shows its latest output.")
             note("Shows how many herdr agents need you: orange = waiting for you, green = done. The ring shows the share that is working. A click jumps to the agent that has waited longest and brings the terminal app forward; right-click lists all agents.")
             note("Keep 'On click' at Nothing for this jump.")
         case .clock:
