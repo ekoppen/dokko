@@ -275,6 +275,8 @@ struct ItemContextMenu: View {
             groupMenu
         } else if let kind = StackKind(rawValue: item.id) {
             StackMenu(kind: kind)
+            Divider()
+            Button("Remove from dock") { DragOut.remove(item) }
         } else if item.isFolder {
             Button("Open") { DockModel.shared.open(item) }
         } else {

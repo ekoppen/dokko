@@ -225,7 +225,7 @@ enum DragOut {
         switch item.id {
         case "downloads": prefs.showDownloads = false
         case "clipboard": prefs.showClipboard = false
-        case "trash": return   // like the macOS Dock: the Trash stays (turn it off in Settings)
+        case "trash": prefs.showTrash = false
         default:
             if prefs.isInDock(item.id) { prefs.unpin(item.id) }
             prefs.recent.removeAll { $0 == item.id }
