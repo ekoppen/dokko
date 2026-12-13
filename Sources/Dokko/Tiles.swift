@@ -6,7 +6,7 @@ import AppKit
 enum TileSide: String, Codable, CaseIterable { case left, right }
 
 enum TileKind: String, Codable, CaseIterable, Identifiable {
-    case ha, shell, http, vpn, system, claude, clock, weather, button
+    case ha, shell, http, vpn, system, claude, herdr, clock, weather, button
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -16,6 +16,7 @@ enum TileKind: String, Codable, CaseIterable, Identifiable {
         case .vpn: return "VPN status"
         case .system: return "System"
         case .claude: return "Claude usage"
+        case .herdr: return "Herdr agents"
         case .clock: return "Clock"
         case .weather: return "Weather"
         case .button: return "Button"
@@ -102,6 +103,9 @@ struct TileConfig: Codable, Identifiable, Equatable {
     var edge = false                // at the screen edge instead of next to the dock
     var hotkey: HotKey? = nil       // hotkey that does the same as a click
 
+    /// Herdr tiles always respond to a click: they jump to the agent that needs you.
+    var clickable: Bool { action != .none || kind == .herdr }
+
     enum CodingKeys: String, CodingKey {
         case id, title, kind, side, symbol, display, entity, command, url, jsonPath
         case metric, period, unit, lo, hi, interval, color, action, actionTarget, timezone, place, edge, hotkey
@@ -142,6 +146,7 @@ struct TileValue: Equatable {
     var fraction: Double? = nil
     var ok: Bool? = nil
     var symbol: String? = nil       // source may set the symbol (weather)
+    var tint: RGBA? = nil           // source may set the accent color (herdr)
 
     static func number(_ v: Double, unit: String, lo: Double, hi: Double) -> TileValue {
         let s = v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v)
@@ -177,6 +182,7 @@ struct TileValue: Equatable {
 final class TileData: ObservableObject {
     static let shared = TileData()
     @Published var values: [UUID: TileValue] = [:]
+    @Published var herdr: [HerdrAgent] = []
 }
 
 // MARK: Store
@@ -238,7 +244,7 @@ final class TileStore: ObservableObject {
 
     private func registerHotKeys() {
         let list: [(HotKey, () -> Void)] = enabled ? tiles.compactMap { t in
-            guard let k = t.hotkey, t.action != .none else { return nil }
+            guard let k = t.hotkey, t.clickable else { return nil }
             let id = t.id
             return (k, { TileStore.shared.tiles.first { $0.id == id }.map(TileStore.shared.perform) })
         } : []
@@ -335,6 +341,7 @@ final class TileStore: ObservableObject {
     // Actions
 
     func perform(_ t: TileConfig) {
+        if t.kind == .herdr && t.action == .none { Herdr.open(t); return }
         if t.action == .goTo || t.action == .connect { InputPopup.shared.show(t); return }
         var target = t.actionTarget.trimmingCharacters(in: .whitespacesAndNewlines)
         guard t.action != .none, !target.isEmpty else { return }
@@ -358,12 +365,12 @@ final class TileStore: ObservableObject {
 
     /// Does this side have at least one tile that responds to a click?
     func hasActions(on side: TileSide, edge: Bool = false) -> Bool {
-        enabled && tiles(on: side, edge: edge).contains { $0.action != .none }
+        enabled && tiles(on: side, edge: edge).contains { $0.clickable }
     }
 
     // Preset tiles
 
-    enum Preset { case printer, vpn, claude, cpu, battery, command, url, clock, weather, folder, server, goTo, connect }
+    enum Preset { case printer, vpn, claude, herdr, cpu, battery, command, url, clock, weather, folder, server, goTo, connect }
 
     func add(_ p: Preset) {
         var t = TileConfig()
@@ -374,6 +381,9 @@ final class TileStore: ObservableObject {
             t.title = "VPN"; t.kind = .vpn; t.symbol = "lock.shield.fill"; t.display = .status; t.interval = 15
         case .claude:
             t.title = "Claude"; t.kind = .claude; t.symbol = "sparkles"; t.display = .value; t.hi = 0; t.interval = 60
+        case .herdr:
+            t.title = "Agents"; t.kind = .herdr; t.symbol = "terminal.fill"; t.display = .ring; t.interval = 5
+            t.command = "Terminal"
         case .cpu:
             t.title = "CPU"; t.kind = .system; t.metric = .cpu; t.symbol = "cpu"; t.display = .ring; t.interval = 10
         case .battery:
@@ -436,6 +446,7 @@ enum TileProviders {
         case .vpn: return vpn()
         case .system: return system(t)
         case .claude: return claude(t)
+        case .herdr: return Herdr.fetch(t)
         case .weather: return await weather(t)
         case .clock, .button: return nil
         }
@@ -699,7 +710,7 @@ struct TileView: View {
         let p = theme.effectivePalette
         let fg = p.fg.color
         let main = ThemeStore.shared.theme
-        let accent = main.tintTiles ? main.tintColor : (tile.color ?? p.ac).color
+        let accent = v.tint?.color ?? (main.tintTiles ? main.tintColor : (tile.color ?? p.ac).color)
         let shape = theme.iconShape.makeShape(size: size)
         ZStack {
             shape.fill(theme.iconBackgroundEnabled ? theme.iconBackgroundColor.color : fg.opacity(0.10))
@@ -710,14 +721,15 @@ struct TileView: View {
         .scaleEffect(flash ? 0.9 : 1)
         .contentShape(Rectangle())
         .onTapGesture {
-            guard tile.action != .none else { return }
+            guard tile.clickable else { return }
             withAnimation(.easeOut(duration: 0.1)) { flash = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                 withAnimation(.easeOut(duration: 0.15)) { flash = false }
             }
             TileStore.shared.perform(tile)
         }
-        .help(tile.action == .none ? "" : tile.title)
+        .help(tile.clickable ? tile.title : "")
+        .contextMenu { if tile.kind == .herdr { HerdrMenu(tile: tile) } }
     }
 
     @ViewBuilder

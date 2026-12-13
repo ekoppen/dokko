@@ -44,6 +44,7 @@ extension SettingsView {
                 Button("Home Assistant sensor") { addTile(.printer) }
                 Button("VPN status") { addTile(.vpn) }
                 Button("Claude Code usage") { addTile(.claude) }
+                Button("Herdr agents") { addTile(.herdr) }
                 Button("CPU") { addTile(.cpu) }
                 Button("Battery") { addTile(.battery) }
                 Divider()
@@ -236,8 +237,8 @@ extension SettingsView {
                 if t.action == .goTo || t.action == .connect {
                     note("This is prefilled when the input field opens. Enter = open, Esc = close.")
                 }
-                HotKeyField(key: b.hotkey)
             }
+            if t.clickable { HotKeyField(key: b.hotkey) }
         } header: {
             sectionHeader("On click", "cursorarrow.click")
         }
@@ -286,6 +287,10 @@ extension SettingsView {
             Picker("Metric", selection: t.metric) {
                 ForEach(SystemMetric.allCases) { Text($0.label).tag($0) }
             }
+        case .herdr:
+            TextField("Terminal app", text: t.command)
+            note("Shows how many herdr agents need you: orange = waiting for you, green = done. The ring shows the share that is working. A click jumps to the agent that has waited longest and brings the terminal app forward; right-click lists all agents.")
+            note("Keep 'On click' at Nothing for this jump.")
         case .clock:
             Picker("Time zone", selection: t.timezone) {
                 Text("Local time").tag("")
