@@ -41,6 +41,8 @@ extension SettingsView {
                 }
             }
             Menu("Add tile") {
+                Button("Group (folds open)") { addTile(.group) }
+                Divider()
                 Button("Home Assistant sensor") { addTile(.printer) }
                 Button("VPN status") { addTile(.vpn) }
                 Button("Claude Code usage") { addTile(.claude) }
@@ -118,7 +120,8 @@ extension SettingsView {
 
     func tileCard(_ tile: TileConfig) -> some View {
         let selected = tile.id == selectedTileID
-        let place = (tile.side == .left ? "Left" : "Right") + (tile.edge ? ", screen edge" : ", next to dock")
+        let place = tileStore.group(of: tile).map { "In \($0.title)" }
+            ?? (tile.side == .left ? "Left" : "Right") + (tile.edge ? ", screen edge" : ", next to dock")
         return Button { selectedTileID = selected ? nil : tile.id } label: {
             VStack(spacing: 6) {
                 // Plain symbol in system colors: the dock theme's colors are hard to read here.
@@ -148,12 +151,21 @@ extension SettingsView {
         let t = b.wrappedValue
         Section {
             TextField("Title", text: b.title)
-            Picker("Side", selection: b.side) {
-                Text("Left").tag(TileSide.left)
-                Text("Right").tag(TileSide.right)
+            let groups = tileStore.tiles.filter { $0.kind == .group }
+            if t.kind != .group && !groups.isEmpty {
+                Picker("In group", selection: b.parent) {
+                    Text("None (in the bar)").tag(UUID?.none)
+                    ForEach(groups) { g in Text(g.title).tag(UUID?.some(g.id)) }
+                }
             }
-            .pickerStyle(.segmented)
-            Toggle("Place at screen edge", isOn: b.edge)
+            if tileStore.group(of: t) == nil {
+                Picker("Side", selection: b.side) {
+                    Text("Left").tag(TileSide.left)
+                    Text("Right").tag(TileSide.right)
+                }
+                .pickerStyle(.segmented)
+                Toggle("Place at screen edge", isOn: b.edge)
+            }
             Picker("Source", selection: b.kind) {
                 ForEach(TileKind.allCases) { Text($0.label).tag($0) }
             }
@@ -326,6 +338,10 @@ extension SettingsView {
             note("Temperature and conditions via Open-Meteo. No account or key needed.")
         case .button:
             note("This tile only shows a symbol and a title. Choose below what a click does.")
+        case .group:
+            let n = tileStore.children(of: t.wrappedValue.id).count
+            note("A click folds the group open. Put a tile in it with 'In group' in that tile's settings. Now \(n) tile\(n == 1 ? "" : "s") in this group.")
+            note("Deleting the group puts its tiles back in the bar.")
         case .stack:
             Picker("Folder", selection: t.stack) {
                 ForEach(StackKind.allCases) { Text($0.label).tag($0) }

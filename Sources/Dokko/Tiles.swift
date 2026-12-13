@@ -6,7 +6,7 @@ import AppKit
 enum TileSide: String, Codable, CaseIterable { case left, right }
 
 enum TileKind: String, Codable, CaseIterable, Identifiable {
-    case ha, shell, http, vpn, system, claude, herdr, clock, weather, button, stack
+    case ha, shell, http, vpn, system, claude, herdr, clock, weather, button, stack, group
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -21,14 +21,15 @@ enum TileKind: String, Codable, CaseIterable, Identifiable {
         case .weather: return "Weather"
         case .button: return "Button"
         case .stack: return "Special folder"
+        case .group: return "Group"
         }
     }
     /// Sources with a unit and an adjustable ring.
     var hasNumericValue: Bool { self == .ha || self == .shell || self == .http }
     /// Sources where the user picks the display (value/ring/status).
-    var choosesDisplay: Bool { !(self == .clock || self == .weather || self == .button || self == .stack) }
+    var choosesDisplay: Bool { !(self == .clock || self == .weather || self == .button || self == .stack || self == .group) }
     /// Sources that are fetched periodically.
-    var hasInterval: Bool { !(self == .clock || self == .button || self == .stack) }
+    var hasInterval: Bool { !(self == .clock || self == .button || self == .stack || self == .group) }
 }
 
 enum TileAction: String, Codable, CaseIterable, Identifiable {
@@ -106,13 +107,14 @@ struct TileConfig: Codable, Identifiable, Equatable {
     var span = 1                    // width in tile units (1-6)
     var textScale = 1.0             // text size of the output on a wide herdr tile
     var stack: StackKind = .downloads   // special folder
+    var parent: UUID? = nil         // the group tile this tile is in
 
     /// Herdr tiles always respond to a click: they jump to the agent that needs you.
-    var clickable: Bool { action != .none || kind == .herdr || kind == .stack }
+    var clickable: Bool { action != .none || kind == .herdr || kind == .stack || kind == .group }
 
     enum CodingKeys: String, CodingKey {
         case id, title, kind, side, symbol, display, entity, command, url, jsonPath
-        case metric, period, unit, lo, hi, interval, color, action, actionTarget, timezone, place, edge, hotkey, span, textScale, stack
+        case metric, period, unit, lo, hi, interval, color, action, actionTarget, timezone, place, edge, hotkey, span, textScale, stack, parent
     }
 
     init() {}
@@ -145,6 +147,7 @@ struct TileConfig: Codable, Identifiable, Equatable {
         span = min(max(c.get(.span, 1), 1), 6)
         textScale = min(max(c.get(.textScale, 1.0), 1.0), 2.5)
         stack = c.get(.stack, StackKind.downloads)
+        parent = try? c.decode(UUID.self, forKey: .parent)
     }
 }
 
@@ -270,9 +273,18 @@ final class TileStore: ObservableObject {
 
     // Geometry
 
+    /// Tiles in the bar itself (not inside a group).
     func tiles(on side: TileSide, edge: Bool = false) -> [TileConfig] {
-        tiles.filter { $0.side == side && $0.edge == edge }
+        tiles.filter { $0.side == side && $0.edge == edge && group(of: $0) == nil }
     }
+
+    /// The group a tile is in; nil when it has none or its group was deleted (then it is back in the bar).
+    func group(of t: TileConfig) -> TileConfig? {
+        guard let p = t.parent else { return nil }
+        return tiles.first { $0.id == p && $0.kind == .group }
+    }
+
+    func children(of id: UUID) -> [TileConfig] { tiles.filter { $0.parent == id } }
 
     func sideTheme(_ side: TileSide, main: DockTheme) -> DockTheme {
         let id = side == .left ? leftTheme : rightTheme
@@ -308,7 +320,7 @@ final class TileStore: ObservableObject {
     // Values
 
     func value(for t: TileConfig) -> TileValue {
-        if t.kind == .clock || t.kind == .button || t.kind == .stack { return TileValue(text: "") }
+        if [.clock, .button, .stack, .group].contains(t.kind) { return TileValue(text: "") }
         if t.kind == .ha {
             guard let s = HAStore.shared.states[t.entity] else { return TileValue(text: "…") }
             return TileValue.fromString(s, unit: t.unit, lo: t.lo, hi: t.hi)
@@ -351,6 +363,8 @@ final class TileStore: ObservableObject {
     // Actions
 
     func perform(_ t: TileConfig) {
+        if t.kind == .group { TileGroupPopup.shared.toggle(t); return }
+        if group(of: t) != nil { TileGroupPopup.shared.close() }
         if t.kind == .herdr && t.action == .none { Herdr.open(t); return }
         if t.kind == .stack && t.action == .none { Stacks.click(t.stack); return }
         if t.action == .goTo || t.action == .connect { InputPopup.shared.show(t); return }
@@ -381,7 +395,7 @@ final class TileStore: ObservableObject {
 
     // Preset tiles
 
-    enum Preset { case printer, vpn, claude, herdr, downloads, trash, clipboard, cpu, battery, command, url, clock, weather, folder, server, goTo, connect }
+    enum Preset { case group, printer, vpn, claude, herdr, downloads, trash, clipboard, cpu, battery, command, url, clock, weather, folder, server, goTo, connect }
 
     func add(_ p: Preset) {
         var t = TileConfig()
@@ -392,6 +406,8 @@ final class TileStore: ObservableObject {
             t.title = "VPN"; t.kind = .vpn; t.symbol = "lock.shield.fill"; t.display = .status; t.interval = 15
         case .claude:
             t.title = "Claude"; t.kind = .claude; t.symbol = "sparkles"; t.display = .value; t.hi = 0; t.interval = 60
+        case .group:
+            t.title = "Scripts"; t.kind = .group; t.symbol = "square.grid.2x2.fill"
         case .downloads, .trash, .clipboard:
             let k: StackKind = p == .downloads ? .downloads : p == .trash ? .trash : .clipboard
             t.title = k == .clipboard ? "Clipboard" : k.label; t.kind = .stack; t.stack = k; t.symbol = k.symbol
@@ -462,7 +478,7 @@ enum TileProviders {
         case .claude: return claude(t)
         case .herdr: return Herdr.fetch(t)
         case .weather: return await weather(t)
-        case .clock, .button, .stack: return nil
+        case .clock, .button, .stack, .group: return nil
         }
     }
 
@@ -760,7 +776,7 @@ struct TileView: View {
         switch tile.kind {
         case .clock:
             ClockTileContent(tile: tile, size: size, fg: fg)
-        case .button, .stack:
+        case .button, .stack, .group:
             VStack(spacing: 3) {
                 TileGlyph(name: tile.symbol, size: size * 0.4, color: accent)
                 Text(tile.title)
