@@ -140,13 +140,18 @@ struct HerdrOutputContent: View {
     let fg: Color
     let accent: Color
 
+    private var pad: CGFloat { size * 0.1 }
+    private var header: CGFloat { size * 0.13 }
+    private var font: CGFloat { size * 0.1 * CGFloat(tile.textScale) }
+
+    /// Lines that fit below the header; bigger text = fewer lines.
+    private var lines: [String] {
+        let room: CGFloat = size - pad * 2 - header * 1.3
+        let fit: Int = max(1, Int(room / (font * 1.2)))
+        return output.split(separator: "\n").suffix(fit).map(String.init)
+    }
+
     var body: some View {
-        let pad = size * 0.1
-        let header = size * 0.13
-        let font = size * 0.1 * tile.textScale
-        // Lines that fit below the header; bigger text = fewer lines.
-        let fit = max(1, Int((size - pad * 2 - header * 1.3) / (font * 1.2)))
-        let lines = output.split(separator: "\n").suffix(fit)
         VStack(alignment: .leading, spacing: size * 0.03) {
             HStack(spacing: size * 0.05) {
                 TileGlyph(name: value.symbol ?? tile.symbol, size: header, color: accent)
@@ -162,7 +167,7 @@ struct HerdrOutputContent: View {
             VStack(alignment: .leading, spacing: 0) {
                 Spacer(minLength: 0)
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                    Text(String(line)).lineLimit(1)
+                    Text(line).lineLimit(1)
                 }
             }
             .font(.system(size: font))
