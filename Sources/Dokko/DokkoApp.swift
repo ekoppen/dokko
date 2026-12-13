@@ -57,7 +57,7 @@ enum SettingsWindow {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
-        if ProcessInfo.processInfo.environment["DOKKO_SELFTEST"] != nil { HerdrSelfTest.run(); StacksSelfTest.run(); TileGroupsSelfTest.run(); exit(0) }
+        if ProcessInfo.processInfo.environment["DOKKO_SELFTEST"] != nil { HerdrSelfTest.run(); StacksSelfTest.run(); TileGroupsSelfTest.run(); OverviewSelfTest.run(); exit(0) }
         #endif
         ClipboardHistory.shared.sync()
         NSApp.setActivationPolicy(.accessory)   // no icon of its own in the Dock
