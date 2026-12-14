@@ -23,8 +23,9 @@ final class LaptopMode: ObservableObject {
     init() {
         if let data = UserDefaults.standard.data(forKey: key),
            let b = try? JSONDecoder().decode(Blob.self, from: data) {
-            compactOnBuiltIn = b.compactOnBuiltIn ?? false
-            overviewHotKey = b.overviewHotKey
+            // Set the wrappers directly: didSet would reach LaptopMode.shared again and deadlock.
+            _compactOnBuiltIn = Published(initialValue: b.compactOnBuiltIn ?? false)
+            _overviewHotKey = Published(initialValue: b.overviewHotKey)
         }
         active = Self.compute(compactOnBuiltIn)
     }
