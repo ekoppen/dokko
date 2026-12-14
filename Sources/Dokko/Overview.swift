@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import Carbon
+import UniformTypeIdentifiers
 
 /// C: a large overview in the middle of the screen, on a hotkey: tabs with apps, open apps and tiles,
 /// a search field, arrow keys to move, Enter to open, Tab to switch tabs, Esc to close.
@@ -91,6 +92,8 @@ final class OverviewState: ObservableObject {
     @Published var query = "" { didSet { if query != oldValue { selection = 0 } } }
     @Published var tab: OverviewTab = .apps
     @Published var selection = 0
+    /// The entry being dragged, for live reordering.
+    var dragging: String?
 
     /// What the current tab shows, filtered by the search text. Groups are opened up into their apps.
     var entries: [OverviewEntry] {
@@ -116,6 +119,42 @@ final class OverviewState: ObservableObject {
         let n = entries.count
         guard n > 0 else { return }
         selection = min(max(selection + by, 0), n - 1)
+    }
+
+    /// Dragging one entry onto another gives it that place, in the dock itself too.
+    /// Apps move in the dock, or within their group; tiles move among the tiles.
+    func drop(_ src: String, onto target: String) {
+        let e = entries
+        guard src != target, let a = e.first(where: { $0.id == src }),
+              let b = e.first(where: { $0.id == target }) else { return }
+        switch (a, b) {
+        case (.app(let x), .app(let y)):
+            let model = DockModel.shared
+            let gx = model.items.first { $0.members.contains { $0.id == x.id } }?.groupID
+            let gy = model.items.first { $0.members.contains { $0.id == y.id } }?.groupID
+            if gx == nil, gy == nil {
+                model.move(x.id, onto: y.id)
+            } else if let gid = gx, gid == gy {
+                let prefs = DockPrefs.shared
+                guard let g = prefs.groups.firstIndex(where: { $0.id == gid }),
+                      let from = prefs.groups[g].members.firstIndex(of: x.id),
+                      let to = prefs.groups[g].members.firstIndex(of: y.id) else { return }
+                prefs.groups[g].members.remove(at: from)
+                prefs.groups[g].members.insert(x.id, at: to)
+                model.reload()   // now, inside the caller's withAnimation
+            }
+        case (.tile(let x), .tile(let y)):
+            let store = TileStore.shared
+            guard let from = store.tiles.firstIndex(where: { $0.id == x.id }),
+                  let to = store.tiles.firstIndex(where: { $0.id == y.id }) else { return }
+            var all = store.tiles
+            var t = all.remove(at: from)
+            t.side = y.side
+            t.edge = y.edge
+            all.insert(t, at: to)
+            store.tiles = all
+        default: break
+        }
     }
 
     func switchTo(_ t: OverviewTab) {
@@ -170,6 +209,11 @@ struct OverviewView: View {
                             cell(entry, selected: i == state.selection)
                                 .id(entry.id)
                                 .onTapGesture { state.selection = i; Overview.shared.open(entry) }
+                                .onDrag {
+                                    state.dragging = entry.id
+                                    return NSItemProvider(object: entry.id as NSString)
+                                }
+                                .onDrop(of: [UTType.plainText], delegate: OverviewDrop(entry: entry, state: state))
                         }
                     }
                     .padding(4)
@@ -218,6 +262,24 @@ struct OverviewView: View {
         .background(RoundedRectangle(cornerRadius: 12).fill(selected ? Color.accentColor.opacity(0.28) : .clear))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? Color.accentColor : .clear, lineWidth: 2))
         .contentShape(Rectangle())
+    }
+}
+
+/// Live reordering in the overview: the dragged entry takes the place of the one under the mouse.
+struct OverviewDrop: DropDelegate {
+    let entry: OverviewEntry
+    let state: OverviewState
+
+    func dropEntered(info: DropInfo) {
+        guard let src = state.dragging, src != entry.id else { return }
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { state.drop(src, onto: entry.id) }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+
+    func performDrop(info: DropInfo) -> Bool {
+        defer { state.dragging = nil }
+        return state.dragging != nil
     }
 }
 
