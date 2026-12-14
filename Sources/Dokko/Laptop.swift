@@ -49,14 +49,29 @@ final class LaptopMode: ObservableObject {
         DockWindowController.shared.apply()
     }
 
-    /// Is the main screen (the one with the menu bar) the Mac's own display?
-    static var mainScreenIsBuiltIn: Bool {
-        guard let n = NSScreen.screens.first?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
-        else { return false }
-        return CGDisplayIsBuiltin(n.uint32Value) != 0
+    private static var mainDisplay: CGDirectDisplayID? {
+        (NSScreen.screens.first?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
     }
 
-    private static func compute(_ setting: Bool) -> Bool { setting && mainScreenIsBuiltIn }
+    /// Is the main screen (the one with the menu bar) the Mac's own display?
+    static var mainScreenIsBuiltIn: Bool {
+        mainDisplay.map { CGDisplayIsBuiltin($0) != 0 } ?? false
+    }
+
+    /// Is the main screen the virtual display of a Screen Sharing session ("High Performance" mode),
+    /// sized to the remote Mac's screen?
+    // ponytail: Apple's virtual display reports vendor 'aapl' with model 0x1234 (seen on macOS 27);
+    // the name check covers a change there. Standard mode mirrors the real screen and is not detected.
+    static var mainScreenIsScreenSharing: Bool {
+        guard let d = mainDisplay else { return false }
+        if CGDisplayVendorNumber(d) == 0x6161_706C, CGDisplayModelNumber(d) == 0x1234 { return true }
+        let name = NSScreen.screens.first?.localizedName ?? ""
+        return name.contains("Screen Sharing") || name.contains("Schermdeling")
+    }
+
+    private static func compute(_ setting: Bool) -> Bool {
+        setting && (mainScreenIsBuiltIn || mainScreenIsScreenSharing)
+    }
 }
 
 /// G: herdr status in the menu bar while compact mode is on. Follows the first herdr tile.
