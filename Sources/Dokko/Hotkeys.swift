@@ -32,15 +32,39 @@ final class HotKeys: ObservableObject {
     private var refs: [EventHotKeyRef] = []
     private var actions: [UInt32: () -> Void] = [:]
     private var handlerInstalled = false
+    private var wanted: [(HotKey, () -> Void)] = []
+
+    /// Remote desktop viewers: while one is in front, its keys go to the other Mac, Dokko's hotkeys included.
+    static let remoteViewers: Set<String> = ["com.apple.ScreenSharing", "com.microsoft.rdc.macos"]
+
+    init() {
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] n in
+            let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            let paused = Self.remoteViewers.contains(app?.bundleIdentifier ?? "")
+            guard let self, paused != self.paused else { return }
+            self.paused = paused
+            self.apply()
+        }
+    }
+
+    private var paused = false
 
     /// Replaces all registered hotkeys.
     func register(_ list: [(HotKey, () -> Void)]) {
+        wanted = list
+        apply()
+    }
+
+    private func apply() {
         refs.forEach { UnregisterEventHotKey($0) }
         refs = []
         actions = [:]
+        guard !paused else { return }   // keep `failed` as it was: the keys are only paused
         var failed: Set<String> = []
         installHandler()
-        for (i, (key, action)) in list.enumerated() {
+        for (i, (key, action)) in wanted.enumerated() {
             let id = EventHotKeyID(signature: OSType(0x444B4B4F), id: UInt32(i + 1))   // 'DKKO'
             var ref: EventHotKeyRef?
             let status = RegisterEventHotKey(key.keyCode, key.modifiers, id, GetApplicationEventTarget(), 0, &ref)
