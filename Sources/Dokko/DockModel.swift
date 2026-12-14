@@ -137,7 +137,9 @@ final class DockModel: ObservableObject {
             result = grouped
         }
 
-        // Downloads, clipboard history and Trash
+        result = Self.ordered(result, by: prefs.order)
+
+        // Downloads, clipboard history and Trash (always at the end, like the macOS Dock)
         let home = FileManager.default.homeDirectoryForCurrentUser
         if prefs.showDownloads {
             let dl = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
@@ -161,6 +163,29 @@ final class DockModel: ObservableObject {
         items = result
         let runningIDs = Set(result.filter { $0.isRunning }.map { $0.id })
         bouncing = bouncing.subtracting(runningIDs)
+    }
+
+    /// Sorts items by the dragged order; items not in it keep their place after the ordered ones.
+    static func ordered(_ items: [DockItem], by order: [String]) -> [DockItem] {
+        let rank = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        return items.enumerated()
+            .sorted { (rank[$0.element.id] ?? .max, $0.offset) < (rank[$1.element.id] ?? .max, $1.offset) }
+            .map(\.element)
+    }
+
+    static let fixedIDs: Set<String> = ["downloads", "trash", StackKind.clipboard.rawValue]
+
+    /// Moves a dragged icon into the place of `target` (live while dragging, like the macOS Dock).
+    func move(_ id: String, onto target: String) {
+        guard !Self.fixedIDs.contains(id), !Self.fixedIDs.contains(target) else { return }
+        var ids = items.map(\.id).filter { !Self.fixedIDs.contains($0) }
+        guard let from = ids.firstIndex(of: id), let to = ids.firstIndex(of: target), from != to else { return }
+        ids.remove(at: from)
+        ids.insert(id, at: to)
+        // ponytail: ids of apps not shown right now (quit) keep their old rank after the visible ones.
+        let prefs = DockPrefs.shared
+        prefs.order = ids + prefs.order.filter { !ids.contains($0) }
+        reload()   // now, inside the caller's withAnimation
     }
 
     /// Reads the pinned apps from the Dock preferences.
@@ -204,6 +229,8 @@ final class DockModel: ObservableObject {
 /// Dragging something out of Dokko's windows removes it, like the macOS Dock.
 enum DragOut {
     private static var timer: Timer?
+    /// The dock item being dragged right now, for live reordering.
+    static var draggingID: String?
 
     /// Calls `removed` when the drag that just started ends outside all of Dokko's windows.
     // ponytail: polls the mouse button; a drag cancelled with Esc outside the windows also counts as removal.
@@ -213,6 +240,8 @@ enum DragOut {
             guard NSEvent.pressedMouseButtons & 1 == 0 else { return }
             t.invalidate()
             timer = nil
+            // after performDrop has seen it
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { draggingID = nil }
             let p = NSEvent.mouseLocation
             if !NSApp.windows.contains(where: { $0.isVisible && $0.frame.contains(p) }) { removed() }
         }
@@ -232,3 +261,18 @@ enum DragOut {
         }
     }
 }
+
+#if DEBUG
+enum DockOrderSelfTest {
+    static func run() {
+        func item(_ id: String) -> DockItem {
+            DockItem(id: id, name: id, url: URL(fileURLWithPath: "/"), icon: NSImage(), isRunning: false, isFolder: false)
+        }
+        let items = ["a", "b", "c", "d"].map(item)
+        // Ordered ids first, in that order; unknown ones keep their natural order after them.
+        assert(DockModel.ordered(items, by: ["c", "a", "gone"]).map(\.id) == ["c", "a", "b", "d"])
+        assert(DockModel.ordered(items, by: []).map(\.id) == ["a", "b", "c", "d"])
+        print("DockOrderSelfTest ok")
+    }
+}
+#endif

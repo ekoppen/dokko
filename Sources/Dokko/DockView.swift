@@ -405,12 +405,11 @@ struct DockView: View {
                     .scaleEffect(dropTarget == item.id ? 1.18 : 1, anchor: .bottom)
                     .onDrag {
                         DragOut.watch { DragOut.remove(item) }
+                        DragOut.draggingID = item.id
                         return NSItemProvider(object: item.id as NSString)
                     }
-                    .onDrop(of: [UTType.plainText, UTType.fileURL], isTargeted: targetBinding(item)) { providers in
-                        guard let gid = item.groupID else { return false }
-                        return DockDrop.handle(providers, into: gid)
-                    }
+                    .onDrop(of: [UTType.plainText, UTType.fileURL],
+                            delegate: DockItemDrop(item: item, model: model, target: targetBinding(item)))
                 }
             }
             .fixedSize(horizontal: true, vertical: false)
@@ -460,5 +459,37 @@ struct DockView: View {
         .frame(width: size.width, height: size.height, alignment: .bottom)
         .animation(.spring(response: max(t.animResponse, 0.01), dampingFraction: t.animDamping),
                    value: hover.mouse)
+    }
+}
+
+/// Dropping on a dock icon: another dock icon takes its place (live, while dragging);
+/// an app dropped on a group goes into the group.
+struct DockItemDrop: DropDelegate {
+    let item: DockItem
+    let model: DockModel
+    let target: Binding<Bool>
+
+    /// True when the drop adds to this group instead of reordering.
+    private var intoGroup: Bool {
+        guard item.groupID != nil else { return false }
+        return !(DragOut.draggingID?.hasPrefix("group:") ?? false)
+    }
+
+    func dropEntered(info: DropInfo) {
+        if intoGroup { target.wrappedValue = true; return }
+        guard let id = DragOut.draggingID, id != item.id else { return }
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { model.move(id, onto: item.id) }
+    }
+
+    func dropExited(info: DropInfo) { target.wrappedValue = false }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+
+    func performDrop(info: DropInfo) -> Bool {
+        target.wrappedValue = false
+        if intoGroup, let gid = item.groupID {
+            return DockDrop.handle(info.itemProviders(for: [UTType.plainText, UTType.fileURL]), into: gid)
+        }
+        return DragOut.draggingID != nil   // reordering already happened in dropEntered
     }
 }

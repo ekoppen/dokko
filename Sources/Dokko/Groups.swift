@@ -69,6 +69,8 @@ final class DockPrefs: ObservableObject {
     @Published var recentCount = 3 { didSet { save() } }
     /// Recently quit apps, newest first.
     @Published var recent: [String] = [] { didSet { save() } }
+    /// Order of the dock icons set by dragging (item ids); items not in it keep their natural place at the end.
+    @Published var order: [String] = [] { didSet { save() } }
 
     private let key = "dokko.dockprefs"
     private struct Blob: Codable {
@@ -82,6 +84,7 @@ final class DockPrefs: ObservableObject {
         var showRecents: Bool?
         var recentCount: Int?
         var recent: [String]?
+        var order: [String]?
     }
 
     init() {
@@ -97,6 +100,7 @@ final class DockPrefs: ObservableObject {
             showRecents = b.showRecents ?? false
             recentCount = b.recentCount ?? 3
             recent = b.recent ?? []
+            order = b.order ?? []
         } else {
             groups = []
             hidden = []
@@ -109,7 +113,7 @@ final class DockPrefs: ObservableObject {
         let b = Blob(groups: groups, hidden: hidden, extra: extra, customIcons: customIcons,
                      showTrash: showTrash, showDownloads: showDownloads,
                      showClipboard: showClipboard, showRecents: showRecents,
-                     recentCount: recentCount, recent: recent)
+                     recentCount: recentCount, recent: recent, order: order)
         if let data = try? JSONEncoder().encode(b) {
             UserDefaults.standard.set(data, forKey: key)
         }
