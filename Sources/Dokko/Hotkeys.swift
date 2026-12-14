@@ -38,18 +38,25 @@ final class HotKeys: ObservableObject {
     static let remoteViewers: Set<String> = ["com.apple.ScreenSharing", "com.microsoft.rdc.macos"]
 
     init() {
+        // Also when Dokko starts (or updates) while the viewer is already in front.
+        paused = Self.isRemoteViewer(NSWorkspace.shared.frontmostApplication)
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
         ) { [weak self] n in
             let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            let paused = Self.remoteViewers.contains(app?.bundleIdentifier ?? "")
+            let paused = Self.isRemoteViewer(app)
             guard let self, paused != self.paused else { return }
+            NSLog("Dokko: hotkeys %@ (%@ in front)", paused ? "paused" : "resumed", app?.bundleIdentifier ?? "?")
             self.paused = paused
             self.apply()
         }
     }
 
-    private var paused = false
+    private var paused: Bool
+
+    static func isRemoteViewer(_ app: NSRunningApplication?) -> Bool {
+        remoteViewers.contains(app?.bundleIdentifier ?? "")
+    }
 
     /// Replaces all registered hotkeys.
     func register(_ list: [(HotKey, () -> Void)]) {
