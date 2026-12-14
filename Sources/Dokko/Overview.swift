@@ -9,12 +9,11 @@ final class Overview {
     static let size = NSSize(width: 760, height: 580)
     static let columns = 6
     private var panel: KeyPanel?
-    private var keys: Any?
     let state = OverviewState()
 
     func toggle() {
         if let p = panel, p.isVisible { close(); return }
-        close()   // a panel that closed itself (click elsewhere) may have left its key monitor behind
+        close()
         state.query = ""
         state.selection = 0
         let p = KeyPanel(contentRect: NSRect(origin: .zero, size: Self.size),
@@ -29,26 +28,21 @@ final class Overview {
         if let s = NSScreen.main?.visibleFrame {
             p.setFrameOrigin(NSPoint(x: s.midX - Self.size.width / 2, y: s.midY - Self.size.height / 2))
         }
+        // Arrow keys, Tab and Enter go to the overview before the search field sees them.
+        p.onKey = { [weak self] e in self?.handle(e) ?? false }
         panel = p
         NSApp.activate(ignoringOtherApps: true)
         p.makeKeyAndOrderFront(nil)
         InputPopup.focusField(in: p)
-        // Arrow keys, Tab and Enter go to the overview before the search field sees them.
-        keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
-            guard let self, e.window === self.panel else { return e }
-            return self.handle(e) ? nil : e
-        }
     }
 
     func close() {
-        if let keys { NSEvent.removeMonitor(keys) }
-        keys = nil
         panel?.close()
         panel = nil
     }
 
     /// True when the key was used.
-    private func handle(_ e: NSEvent) -> Bool {
+    func handle(_ e: NSEvent) -> Bool {
         let s = state
         let cmd = e.modifierFlags.contains(.command)
         if cmd, let n = Int(e.charactersIgnoringModifiers ?? ""), (1...OverviewTab.allCases.count).contains(n) {
@@ -239,6 +233,17 @@ enum OverviewSelfTest {
         assert(s.selection == 0)
         s.move(-1)
         assert(s.selection == 0)
+        // A key press sent to the panel reaches the overview, not only the search field.
+        let p = KeyPanel(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
+        var got: UInt16?
+        p.onKey = { got = $0.keyCode; return true }
+        if let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                    windowNumber: p.windowNumber, context: nil, characters: "",
+                                    charactersIgnoringModifiers: "", isARepeat: false,
+                                    keyCode: UInt16(kVK_DownArrow)) {
+            p.sendEvent(e)
+        }
+        assert(got == UInt16(kVK_DownArrow))
         print("overview selftest ok")
     }
 }

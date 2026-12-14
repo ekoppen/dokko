@@ -114,7 +114,13 @@ struct HotKeyField: View {
 // MARK: Input field (go to folder / connect to server)
 
 final class KeyPanel: NSPanel {
+    /// Sees each key press before the focused field; returns true when it used the key.
+    var onKey: ((NSEvent) -> Bool)?
     override var canBecomeKey: Bool { true }
+    override func sendEvent(_ e: NSEvent) {
+        if e.type == .keyDown, onKey?(e) == true { return }
+        super.sendEvent(e)
+    }
     override func cancelOperation(_ sender: Any?) { close() }
     override func resignKey() { super.resignKey(); close() }
 }
