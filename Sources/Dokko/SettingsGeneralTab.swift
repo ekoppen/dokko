@@ -28,6 +28,8 @@ extension SettingsView {
             sectionHeader("Laptop and overview", "laptopcomputer")
         }
 
+        overviewLookSection
+
         Section {
             featureRow("arrow.down.circle", "Downloads",
                        "Your Downloads folder at the end of the dock. Click to open it in Finder.",
@@ -126,4 +128,43 @@ extension SettingsView {
             sectionHeader("Updates", "arrow.down.circle")
         }
     }
+
+    // MARK: Overview look
+
+    private var tintBinding: Binding<Color> {
+        Binding(get: { laptop.overviewStyle.background },
+                set: { laptop.overviewStyle.tint = RGBA(color: $0) })
+    }
+
+    @ViewBuilder
+    var overviewLookSection: some View {
+        Section {
+            slider("Width", $laptop.overviewStyle.width, 400...1600)
+            slider("Height", $laptop.overviewStyle.height, 300...1200)
+            Stepper("Columns: \(laptop.overviewStyle.columns)", value: $laptop.overviewStyle.columns, in: 2...12)
+            slider("Icon size", $laptop.overviewStyle.iconSize, 32...160)
+            slider("Text size", $laptop.overviewStyle.textSize, 10...32)
+            slider("Corner radius", $laptop.overviewStyle.cornerRadius, 0...60)
+            Toggle("Blur the background behind it", isOn: $laptop.overviewStyle.blur)
+            HStack {
+                ColorPicker("Background color", selection: tintBinding, supportsOpacity: false)
+                if laptop.overviewStyle.tint != nil {
+                    Button("System color") { laptop.overviewStyle.tint = nil }
+                }
+            }
+            if laptop.overviewStyle.blur {
+                slider("Color strength", Binding(get: { laptop.overviewStyle.opacity * 100 },
+                                                 set: { laptop.overviewStyle.opacity = $0 / 100 }),
+                       0...100, unit: "%")
+            }
+            HStack {
+                Button("Show overview") { Overview.shared.toggle() }
+                Button("Reset") { laptop.overviewStyle = OverviewStyle() }
+            }
+            note("With blur off, the background color is solid. The system color follows light and dark mode.")
+        } header: {
+            sectionHeader("Overview look", "square.grid.3x3")
+        }
+    }
 }
+

@@ -10,6 +10,7 @@ final class LaptopMode: ObservableObject {
 
     @Published var compactOnBuiltIn = false { didSet { save(); refresh() } }
     @Published var overviewHotKey: HotKey? = nil { didSet { save(); TileStore.shared.registerHotKeys() } }
+    @Published var overviewStyle = OverviewStyle() { didSet { save() } }
     /// True while compact mode applies (setting on and the main screen is built-in).
     @Published private(set) var active = false
 
@@ -17,6 +18,7 @@ final class LaptopMode: ObservableObject {
     private struct Blob: Codable {
         var compactOnBuiltIn: Bool?
         var overviewHotKey: HotKey?
+        var overviewStyle: OverviewStyle?
     }
     private var bag = Set<AnyCancellable>()
 
@@ -26,6 +28,7 @@ final class LaptopMode: ObservableObject {
             // Set the wrappers directly: didSet would reach LaptopMode.shared again and deadlock.
             _compactOnBuiltIn = Published(initialValue: b.compactOnBuiltIn ?? false)
             _overviewHotKey = Published(initialValue: b.overviewHotKey)
+            _overviewStyle = Published(initialValue: b.overviewStyle ?? OverviewStyle())
         }
         active = Self.compute(compactOnBuiltIn)
     }
@@ -39,7 +42,8 @@ final class LaptopMode: ObservableObject {
     }
 
     private func save() {
-        let b = Blob(compactOnBuiltIn: compactOnBuiltIn, overviewHotKey: overviewHotKey)
+        let b = Blob(compactOnBuiltIn: compactOnBuiltIn, overviewHotKey: overviewHotKey,
+                     overviewStyle: overviewStyle)
         if let data = try? JSONEncoder().encode(b) { UserDefaults.standard.set(data, forKey: key) }
     }
 
@@ -132,4 +136,36 @@ final class ClosureMenuItem: NSMenuItem {
     }
     required init(coder: NSCoder) { fatalError("not used") }
     @objc private func fire() { run() }
+}
+
+/// The look of the overview. Missing keys fall back to the defaults, so older settings keep working.
+struct OverviewStyle: Codable, Equatable {
+    var width = 760.0
+    var height = 580.0
+    var columns = 6
+    var iconSize = 64.0
+    var textSize = 14.0
+    var cornerRadius = 24.0
+    var blur = true
+    /// How strongly the background color covers the blur (0 = only blur, 1 = solid).
+    var opacity = 0.6
+    var tint: RGBA? = nil   // nil: the system window color (follows light and dark mode)
+
+    init() {}
+
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        let def = OverviewStyle()
+        width = c.get(.width, def.width)
+        height = c.get(.height, def.height)
+        columns = max(1, c.get(.columns, def.columns))
+        iconSize = c.get(.iconSize, def.iconSize)
+        textSize = c.get(.textSize, def.textSize)
+        cornerRadius = c.get(.cornerRadius, def.cornerRadius)
+        blur = c.get(.blur, def.blur)
+        opacity = c.get(.opacity, def.opacity)
+        tint = c.get(.tint, def.tint)
+    }
+
+    var background: Color { tint?.color ?? Color(nsColor: .windowBackgroundColor) }
 }

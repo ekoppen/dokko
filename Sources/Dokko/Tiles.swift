@@ -76,7 +76,7 @@ enum SystemMetric: String, Codable, CaseIterable, Identifiable {
 }
 enum ClaudePeriod: String, Codable, CaseIterable { case day, week }
 
-private extension KeyedDecodingContainer {
+extension KeyedDecodingContainer {
     func get<T: Decodable>(_ key: Key, _ def: T) -> T { (try? decode(T.self, forKey: key)) ?? def }
 }
 

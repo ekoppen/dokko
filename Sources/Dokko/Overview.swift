@@ -7,8 +7,7 @@ import UniformTypeIdentifiers
 /// a search field, arrow keys to move, Enter to open, Tab to switch tabs, Esc to close.
 final class Overview {
     static let shared = Overview()
-    static let size = NSSize(width: 760, height: 580)
-    static let columns = 6
+    static var style: OverviewStyle { LaptopMode.shared.overviewStyle }
     private var panel: KeyPanel?
     let state = OverviewState()
 
@@ -17,7 +16,8 @@ final class Overview {
         close()
         state.query = ""
         state.selection = 0
-        let p = KeyPanel(contentRect: NSRect(origin: .zero, size: Self.size),
+        let size = NSSize(width: Self.style.width, height: Self.style.height)
+        let p = KeyPanel(contentRect: NSRect(origin: .zero, size: size),
                          styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.isOpaque = false
         p.backgroundColor = .clear
@@ -27,7 +27,7 @@ final class Overview {
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         p.contentView = NSHostingView(rootView: OverviewView(state: state) { [weak self] in self?.close() })
         if let s = NSScreen.main?.visibleFrame {
-            p.setFrameOrigin(NSPoint(x: s.midX - Self.size.width / 2, y: s.midY - Self.size.height / 2))
+            p.setFrameOrigin(NSPoint(x: s.midX - size.width / 2, y: s.midY - size.height / 2))
         }
         // Arrow keys, Tab and Enter go to the overview before the search field sees them.
         p.onKey = { [weak self] e in self?.handle(e) ?? false }
@@ -54,8 +54,8 @@ final class Overview {
         case kVK_Tab: s.cycleTab(e.modifierFlags.contains(.shift) ? -1 : 1)
         case kVK_LeftArrow: s.move(-1)
         case kVK_RightArrow: s.move(1)
-        case kVK_UpArrow: s.move(-Self.columns)
-        case kVK_DownArrow: s.move(Self.columns)
+        case kVK_UpArrow: s.move(-Self.style.columns)
+        case kVK_DownArrow: s.move(Self.style.columns)
         case kVK_Return, kVK_ANSI_KeypadEnter:
             if let entry = s.selected { open(entry) }
         default: return false
@@ -175,9 +175,14 @@ struct OverviewView: View {
     @ObservedObject private var model = DockModel.shared
     @ObservedObject private var tiles = TileStore.shared
     @ObservedObject private var theme = ThemeStore.shared
+    @ObservedObject private var laptop = LaptopMode.shared
 
-    static let icon: CGFloat = 64
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: Overview.columns)
+    private var style: OverviewStyle { laptop.overviewStyle }
+    private var icon: CGFloat { CGFloat(style.iconSize) }
+    private var text: CGFloat { CGFloat(style.textSize) }
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 12), count: max(style.columns, 1))
+    }
 
     var body: some View {
         let entries = state.entries
@@ -186,7 +191,7 @@ struct OverviewView: View {
                 ForEach(Array(OverviewTab.allCases.enumerated()), id: \.element) { i, t in
                     Button { state.switchTo(t) } label: {
                         Text(t.rawValue)
-                            .font(.system(size: 16, weight: state.tab == t ? .semibold : .regular))
+                            .font(.system(size: text + 2, weight: state.tab == t ? .semibold : .regular))
                             .padding(.horizontal, 16).padding(.vertical, 8)
                             .background(Capsule().fill(state.tab == t ? Color.accentColor.opacity(0.25) : .clear))
                             .contentShape(Capsule())
@@ -195,11 +200,11 @@ struct OverviewView: View {
                     .help("⌘\(i + 1)")
                 }
                 Spacer()
-                Text("Tab switches").font(.system(size: 12)).foregroundStyle(.secondary)
+                Text("Tab switches").font(.system(size: text - 2)).foregroundStyle(.secondary)
             }
             TextField("Search \(state.tab.rawValue.lowercased())", text: $state.query)
                 .textFieldStyle(.plain)
-                .font(.system(size: 22))
+                .font(.system(size: text * 1.6))
                 .padding(12)
                 .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.08)))
             ScrollViewReader { proxy in
@@ -219,7 +224,7 @@ struct OverviewView: View {
                     .padding(4)
                     if entries.isEmpty {
                         Text(state.tab == .open && state.query.isEmpty ? "No apps open" : "Nothing found")
-                            .font(.system(size: 16)).foregroundStyle(.secondary)
+                            .font(.system(size: text + 2)).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity).padding(.top, 40)
                     }
                 }
@@ -228,16 +233,16 @@ struct OverviewView: View {
                 }
             }
             Text("Arrows move · Enter opens · Tab or ⌘1–3 switches tabs · Esc closes")
-                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .font(.system(size: text - 2)).foregroundStyle(.secondary)
         }
         .padding(24)
-        .frame(width: Overview.size.width, height: Overview.size.height)
+        .frame(width: CGFloat(style.width), height: CGFloat(style.height))
         .background(
             ZStack {
-                VisualEffectBlur()
-                Color(nsColor: .windowBackgroundColor).opacity(0.6)
+                if style.blur { VisualEffectBlur() }
+                style.background.opacity(style.blur ? style.opacity : 1)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: CGFloat(style.cornerRadius), style: .continuous))
         )
     }
 
@@ -246,15 +251,15 @@ struct OverviewView: View {
         VStack(spacing: 6) {
             switch entry {
             case .app(let item):
-                DockIconImage(item: item, theme: theme.theme, size: Self.icon)
-                    .frame(width: Self.icon, height: Self.icon)
-                Text(item.name).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                DockIconImage(item: item, theme: theme.theme, size: icon)
+                    .frame(width: icon, height: icon)
+                Text(item.name).font(.system(size: text, weight: .medium)).lineLimit(1)
             case .tile(let t):
                 // One tile unit in the grid; the tile's own tap is off so the cell handles the click.
                 TileView(tile: { var c = t; c.span = 1; return c }(),
-                         theme: tiles.sideTheme(t.side, main: theme.theme), size: Self.icon)
+                         theme: tiles.sideTheme(t.side, main: theme.theme), size: icon)
                     .allowsHitTesting(false)
-                Text(t.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                Text(t.title).font(.system(size: text, weight: .medium)).lineLimit(1)
             }
         }
         .padding(.vertical, 6)
@@ -306,6 +311,9 @@ enum OverviewSelfTest {
             p.sendEvent(e)
         }
         assert(got == UInt16(kVK_DownArrow))
+        // Partial or odd saved styles fall back to the defaults per key.
+        let st = try? JSONDecoder().decode(OverviewStyle.self, from: Data(#"{"width":900,"columns":0}"#.utf8))
+        assert(st?.width == 900 && st?.columns == 1 && st?.iconSize == 64 && st?.blur == true)
         print("overview selftest ok")
     }
 }
