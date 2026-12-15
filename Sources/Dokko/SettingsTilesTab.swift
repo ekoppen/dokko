@@ -151,6 +151,8 @@ extension SettingsView {
         let t = b.wrappedValue
         Section {
             TextField("Title", text: b.title)
+            Toggle("Show in dock", isOn: b.inDock)
+            if !t.inDock { note("Hidden from the dock. Add it to a Custom tab on the Overview page to see it there.") }
             let groups = tileStore.tiles.filter { $0.kind == .group }
             if t.kind != .group && !groups.isEmpty {
                 Picker("In group", selection: b.parent) {

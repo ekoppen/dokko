@@ -108,13 +108,14 @@ struct TileConfig: Codable, Identifiable, Equatable {
     var textScale = 1.0             // text size of the output on a wide herdr tile
     var stack: StackKind = .downloads   // special folder
     var parent: UUID? = nil         // the group tile this tile is in
+    var inDock = true               // false: only in the overview's custom tabs
 
     /// Herdr tiles always respond to a click: they jump to the agent that needs you.
     var clickable: Bool { action != .none || kind == .herdr || kind == .stack || kind == .group }
 
     enum CodingKeys: String, CodingKey {
         case id, title, kind, side, symbol, display, entity, command, url, jsonPath
-        case metric, period, unit, lo, hi, interval, color, action, actionTarget, timezone, place, edge, hotkey, span, textScale, stack, parent
+        case metric, period, unit, lo, hi, interval, color, action, actionTarget, timezone, place, edge, hotkey, span, textScale, stack, parent, inDock
     }
 
     init() {}
@@ -148,6 +149,7 @@ struct TileConfig: Codable, Identifiable, Equatable {
         textScale = min(max(c.get(.textScale, 1.0), 1.0), 2.5)
         stack = c.get(.stack, StackKind.downloads)
         parent = try? c.decode(UUID.self, forKey: .parent)
+        inDock = c.get(.inDock, true)
     }
 }
 
@@ -277,7 +279,7 @@ final class TileStore: ObservableObject {
 
     /// Tiles in the bar itself (not inside a group).
     func tiles(on side: TileSide, edge: Bool = false) -> [TileConfig] {
-        tiles.filter { $0.side == side && $0.edge == edge && group(of: $0) == nil }
+        tiles.filter { $0.inDock && $0.side == side && $0.edge == edge && group(of: $0) == nil }
     }
 
     /// The group a tile is in; nil when it has none or its group was deleted (then it is back in the bar).

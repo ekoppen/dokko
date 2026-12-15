@@ -16,17 +16,21 @@ final class Overview {
         close()
         state.query = ""
         state.switchTo(min(state.tabIndex, max(state.tabs.count - 1, 0)))   // reloads folders and all apps
-        let size = NSSize(width: Self.style.width, height: Self.style.height)
+        let screen = NSScreen.main?.frame ?? .zero
+        let full = Self.style.fullScreen
+        let size = full ? screen.size : NSSize(width: Self.style.width, height: Self.style.height)
         let p = KeyPanel(contentRect: NSRect(origin: .zero, size: size),
                          styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.isOpaque = false
         p.backgroundColor = .clear
         p.hasShadow = true
-        p.level = .floating
+        p.level = full ? NSWindow.Level(NSWindow.Level.mainMenu.rawValue + 1) : .floating   // full: over the menu bar
         p.isReleasedWhenClosed = false
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        p.contentView = NSHostingView(rootView: OverviewView(state: state) { [weak self] in self?.close() })
-        if let s = NSScreen.main?.visibleFrame {
+        p.contentView = NSHostingView(rootView: OverviewView(state: state, size: size) { [weak self] in self?.close() })
+        if full {
+            p.setFrameOrigin(screen.origin)
+        } else if let s = NSScreen.main?.visibleFrame {
             p.setFrameOrigin(NSPoint(x: s.midX - size.width / 2, y: s.midY - size.height / 2))
         }
         // Arrow keys, Tab and Enter go to the overview before the search field sees them.
@@ -66,7 +70,7 @@ final class Overview {
     func open(_ entry: OverviewEntry) {
         switch entry {
         case .app(let item): DockModel.shared.open(item); close()
-        case .tile(let t):
+        case .tile(let t), .widget(let t, _):
             if t.kind != .group { close() }
             TileStore.shared.perform(t)
         }
@@ -74,9 +78,10 @@ final class Overview {
 }
 
 enum OverviewEntry: Identifiable {
-    case app(DockItem), tile(TileConfig)
+    case app(DockItem), tile(TileConfig), widget(TileConfig, OverviewWidget)
     var id: String {
         switch self {
+        case .widget(_, let w): return "widget:" + w.id.uuidString
         case .app(let i): return "app:" + i.id
         case .tile(let t): return "tile:" + t.id.uuidString
         }
@@ -107,6 +112,10 @@ final class OverviewState: ObservableObject {
             return members.filter { match($0.name) }.map(OverviewEntry.app)
         case .allApps, .folder:
             return loaded.filter { match($0.name) }.map(OverviewEntry.app)
+        case .custom:
+            let all = TileStore.shared.tiles
+            return tab.widgets.compactMap { w in all.first { $0.id == w.tile }.map { OverviewEntry.widget($0, w) } }
+                .filter { if case .widget(let t, _) = $0 { return match(t.title) }; return false }
         case .tiles:
             let store = TileStore.shared
             guard store.enabled else { return [] }
@@ -157,6 +166,14 @@ final class OverviewState: ObservableObject {
             t.edge = y.edge
             all.insert(t, at: to)
             store.tiles = all
+        case (.widget(_, let x), .widget(_, let y)):
+            let laptop = LaptopMode.shared
+            guard laptop.overviewTabs.indices.contains(tabIndex) else { return }
+            var ws = laptop.overviewTabs[tabIndex].widgets
+            guard let from = ws.firstIndex(where: { $0.id == x.id }),
+                  let to = ws.firstIndex(where: { $0.id == y.id }) else { return }
+            ws.insert(ws.remove(at: from), at: to)
+            laptop.overviewTabs[tabIndex].widgets = ws
         default: break
         }
     }
@@ -183,7 +200,9 @@ final class OverviewState: ObservableObject {
 
 struct OverviewView: View {
     @ObservedObject var state: OverviewState
+    let size: CGSize
     let close: () -> Void
+    @Environment(\.openWindow) private var openWindow
     @ObservedObject private var model = DockModel.shared
     @ObservedObject private var tiles = TileStore.shared
     @ObservedObject private var theme = ThemeStore.shared
@@ -214,6 +233,15 @@ struct OverviewView: View {
                 }
                 Spacer()
                 Text("Tab switches").font(.system(size: text - 2)).foregroundStyle(.secondary)
+                Button {
+                    close()
+                    SettingsNav.show(.overview, openWindow: openWindow)
+                } label: {
+                    Image(systemName: "gearshape").font(.system(size: text + 4))
+                        .padding(6).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Overview settings")
             }
             TextField("Search \((state.current?.title ?? "").lowercased())", text: $state.query)
                 .textFieldStyle(.plain)
@@ -222,19 +250,11 @@ struct OverviewView: View {
                 .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.08)))
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVGrid(columns: columns, spacing: 16) {
-                        ForEach(Array(entries.enumerated()), id: \.element.id) { i, entry in
-                            cell(entry, selected: i == state.selection)
-                                .id(entry.id)
-                                .onTapGesture { state.selection = i; Overview.shared.open(entry) }
-                                .onDrag {
-                                    state.dragging = entry.id
-                                    return NSItemProvider(object: entry.id as NSString)
-                                }
-                                .onDrop(of: [UTType.plainText], delegate: OverviewDrop(entry: entry, state: state))
-                        }
+                    if state.current?.kind == .custom {
+                        FlowLayout { cells(entries) }.padding(4)
+                    } else {
+                        LazyVGrid(columns: columns, spacing: 16) { cells(entries) }.padding(4)
                     }
-                    .padding(4)
                     if entries.isEmpty {
                         Text(state.current?.kind == .open && state.query.isEmpty ? "No apps open" : "Nothing found")
                             .font(.system(size: text + 2)).foregroundStyle(.secondary)
@@ -245,18 +265,33 @@ struct OverviewView: View {
                     if let e = state.selected { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(e.id) } }
                 }
             }
-            Text("Arrows move · Enter opens · Tab or ⌘1–3 switches tabs · Esc closes")
+            Text("Arrows move · Enter opens · Tab or ⌘1–9 switches tabs · Esc closes")
                 .font(.system(size: text - 2)).foregroundStyle(.secondary)
         }
         .padding(24)
-        .frame(width: CGFloat(style.width), height: CGFloat(style.height))
+        .frame(width: size.width, height: size.height)
         .background(
             ZStack {
                 if style.blur { VisualEffectBlur() }
                 style.background.opacity(style.blur ? style.opacity : 1)
+                OverviewBackgroundImage(style: style)
             }
-            .clipShape(RoundedRectangle(cornerRadius: CGFloat(style.cornerRadius), style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: style.fullScreen ? 0 : CGFloat(style.cornerRadius),
+                                        style: .continuous))
         )
+    }
+
+    private func cells(_ entries: [OverviewEntry]) -> some View {
+        ForEach(Array(entries.enumerated()), id: \.element.id) { i, entry in
+            cell(entry, selected: i == state.selection)
+                .id(entry.id)
+                .onTapGesture { state.selection = i; Overview.shared.open(entry) }
+                .onDrag {
+                    state.dragging = entry.id
+                    return NSItemProvider(object: entry.id as NSString)
+                }
+                .onDrop(of: [UTType.plainText], delegate: OverviewDrop(entry: entry, state: state))
+        }
     }
 
     @ViewBuilder
@@ -273,14 +308,24 @@ struct OverviewView: View {
                          theme: tiles.sideTheme(t.side, main: theme.theme), size: icon)
                     .allowsHitTesting(false)
                 Text(t.title).font(.system(size: text, weight: .medium)).lineLimit(1)
+            case .widget(let t, let w):
+                // A custom tab shows the tile at its chosen width and size.
+                TileView(tile: { var c = t; c.span = w.span; return c }(),
+                         theme: tiles.sideTheme(t.side, main: theme.theme), size: icon * CGFloat(w.scale))
+                    .allowsHitTesting(false)
             }
         }
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity)
+        .padding(6)
+        .frame(maxWidth: isWidget(entry) ? nil : .infinity)
         .background(RoundedRectangle(cornerRadius: 12).fill(selected ? Color.accentColor.opacity(0.28) : .clear))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? Color.accentColor : .clear, lineWidth: 2))
         .contentShape(Rectangle())
     }
+}
+
+private func isWidget(_ e: OverviewEntry) -> Bool {
+    if case .widget = e { return true }
+    return false
 }
 
 /// Live reordering in the overview: the dragged entry takes the place of the one under the mouse.
@@ -314,6 +359,14 @@ enum OverviewSelfTest {
         let t = try? JSONDecoder().decode(OverviewTabConfig.self, from: Data(#"{"kind":"folder","path":"/tmp","x":1}"#.utf8))
         assert(t?.kind == .folder && t?.title == "Finder folder" && t?.path == "/tmp")
         assert(!OverviewSources.allApps().isEmpty)
+        // Custom tab elements: width clamped to 1...6; old styles get no picture and a window, not full screen.
+        let w = try? JSONDecoder().decode(OverviewWidget.self,
+                                          from: Data(#"{"tile":"\#(UUID().uuidString)","span":9}"#.utf8))
+        assert(w?.span == 6 && w?.scale == 1.5)
+        let old = try? JSONDecoder().decode(OverviewStyle.self, from: Data(#"{"width":700}"#.utf8))
+        assert(old?.fullScreen == false && old?.image == nil && old?.imageMode == .fill)
+        let tile = try? JSONDecoder().decode(TileConfig.self, from: Data(#"{"title":"x","kind":"clock"}"#.utf8))
+        assert(tile?.inDock == true)
         s.selection = 3; s.query = "x"
         assert(s.selection == 0)
         s.move(-1)

@@ -157,6 +157,11 @@ struct OverviewStyle: Codable, Equatable {
     /// How strongly the background color covers the blur (0 = only blur, 1 = solid).
     var opacity = 0.6
     var tint: RGBA? = nil   // nil: the system window color (follows light and dark mode)
+    var fullScreen = false
+    var image: String? = nil   // background picture
+    var imageOpacity = 1.0
+    var imageMode = OverviewImageMode.fill
+    var imageAlign = OverviewImageAlign.center
 
     init() {}
 
@@ -172,6 +177,11 @@ struct OverviewStyle: Codable, Equatable {
         blur = c.get(.blur, def.blur)
         opacity = c.get(.opacity, def.opacity)
         tint = c.get(.tint, def.tint)
+        fullScreen = c.get(.fullScreen, def.fullScreen)
+        image = c.get(.image, def.image)
+        imageOpacity = c.get(.imageOpacity, def.imageOpacity)
+        imageMode = c.get(.imageMode, def.imageMode)
+        imageAlign = c.get(.imageAlign, def.imageAlign)
     }
 
     var background: Color { tint?.color ?? Color(nsColor: .windowBackgroundColor) }

@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 
 extension SettingsView {
     // MARK: Tab: Overview
@@ -19,7 +20,10 @@ extension SettingsView {
         }
 
         Section {
-            ForEach($laptop.overviewTabs) { $t in overviewTabRow($t) }
+            ForEach($laptop.overviewTabs) { $t in
+                overviewTabRow($t)
+                if t.kind == .custom { widgetEditor($t) }
+            }
             Menu("Add tab") {
                 ForEach(OverviewTabKind.allCases) { k in
                     Button { laptop.overviewTabs.append(OverviewTabConfig(k)) } label: {
@@ -34,17 +38,24 @@ extension SettingsView {
         }
 
         Section {
+            Toggle("Full screen", isOn: $laptop.overviewStyle.fullScreen)
             Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 12) {
-                GridRow {
-                    compactSlider("Width", $laptop.overviewStyle.width, 400...1600)
-                    compactSlider("Height", $laptop.overviewStyle.height, 300...1200)
+                if !laptop.overviewStyle.fullScreen {
+                    GridRow {
+                        compactSlider("Width", $laptop.overviewStyle.width, 400...1600)
+                        compactSlider("Height", $laptop.overviewStyle.height, 300...1200)
+                    }
                 }
                 GridRow {
                     compactSlider("Icon size", $laptop.overviewStyle.iconSize, 32...160)
                     compactSlider("Text size", $laptop.overviewStyle.textSize, 10...32)
                 }
                 GridRow {
-                    compactSlider("Corner radius", $laptop.overviewStyle.cornerRadius, 0...60)
+                    if laptop.overviewStyle.fullScreen {
+                        Color.clear.frame(height: 1)
+                    } else {
+                        compactSlider("Corner radius", $laptop.overviewStyle.cornerRadius, 0...60)
+                    }
                     Stepper("Columns: \(laptop.overviewStyle.columns)",
                             value: $laptop.overviewStyle.columns, in: 2...12)
                 }
@@ -72,6 +83,83 @@ extension SettingsView {
             }
         } header: {
             sectionHeader("Look", "paintbrush")
+        }
+
+        Section {
+            HStack {
+                Text(laptop.overviewStyle.image.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "No picture")
+                    .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                Spacer()
+                Button("Choose…") { chooseOverviewImage() }
+                if laptop.overviewStyle.image != nil {
+                    Button("Remove") { laptop.overviewStyle.image = nil }
+                }
+            }
+            if laptop.overviewStyle.image != nil {
+                Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 12) {
+                    GridRow {
+                        compactSlider("Opacity", Binding(get: { laptop.overviewStyle.imageOpacity * 100 },
+                                                         set: { laptop.overviewStyle.imageOpacity = $0 / 100 }),
+                                      0...100, unit: "%")
+                        Picker("Size", selection: $laptop.overviewStyle.imageMode) {
+                            ForEach(OverviewImageMode.allCases) { Text($0.label).tag($0) }
+                        }
+                    }
+                    GridRow {
+                        Picker("Position", selection: $laptop.overviewStyle.imageAlign) {
+                            ForEach(OverviewImageAlign.allCases) { Text($0.label).tag($0) }
+                        }
+                        Color.clear.frame(height: 1)
+                    }
+                }
+                note("Fill covers the whole window, Fit shows the whole picture, Original keeps its own size. Position says which part stays in view.")
+            }
+        } header: {
+            sectionHeader("Background picture", "photo")
+        }
+    }
+
+    private func chooseOverviewImage() {
+        let p = NSOpenPanel()
+        p.allowedContentTypes = [.image]
+        p.allowsMultipleSelection = false
+        guard p.runModal() == .OK, let url = p.url else { return }
+        laptop.overviewStyle.image = url.path
+    }
+
+    /// The elements of a custom tab: tiles with their own width and size.
+    @ViewBuilder
+    private func widgetEditor(_ t: Binding<OverviewTabConfig>) -> some View {
+        let all = TileStore.shared.tiles.filter { $0.kind != .group }
+        ForEach(t.widgets) { $w in
+            let tile = all.first { $0.id == w.tile }
+            HStack {
+                Image(systemName: "arrow.turn.down.right").foregroundStyle(.tertiary).frame(width: 20)
+                Text(tile?.title ?? "Deleted tile").frame(width: 140, alignment: .leading).lineLimit(1)
+                Stepper("Width \(w.span)×", value: $w.span, in: 1...6).fixedSize()
+                Picker("Size", selection: $w.scale) {
+                    Text("S").tag(1.0); Text("M").tag(1.5); Text("L").tag(2.0); Text("XL").tag(3.0)
+                }
+                .pickerStyle(.segmented).frame(width: 200)
+                Spacer()
+                Button { t.wrappedValue.widgets.removeAll { $0.id == w.id } } label: {
+                    Image(systemName: "minus.circle.fill")
+                }
+                .buttonStyle(.borderless).foregroundStyle(.secondary).help("Remove")
+            }
+        }
+        HStack {
+            Image(systemName: "arrow.turn.down.right").foregroundStyle(.tertiary).frame(width: 20)
+            Menu("Add element") {
+                ForEach(all) { tile in
+                    Button("\(tile.title) (\(tile.kind.label))") {
+                        t.wrappedValue.widgets.append(OverviewWidget(tile: tile.id))
+                    }
+                }
+            }
+            .fixedSize()
+            .disabled(all.isEmpty)
+            if all.isEmpty { note("Make tiles on the Tiles page first, for example Herdr agents or Home Assistant.") }
         }
     }
 
@@ -106,6 +194,9 @@ extension SettingsView {
                 Text(t.wrappedValue.path.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "No folder")
                     .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 Button("Choose…") { chooseFolder(for: t) }
+            case .custom:
+                Text("\(t.wrappedValue.widgets.count) element\(t.wrappedValue.widgets.count == 1 ? "" : "s")")
+                    .foregroundStyle(.secondary)
             case .group:
                 Picker("", selection: t.group) {
                     Text("Choose a group").tag(UUID?.none)

@@ -52,6 +52,23 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     }
 }
 
+/// Lets other windows open Settings on a given page.
+final class SettingsNav: ObservableObject {
+    static let shared = SettingsNav()
+    @Published var page: SettingsTab?
+
+    /// Brings the Settings window forward on `page`; `openWindow` opens it when it is not there yet.
+    static func show(_ page: SettingsTab, openWindow: OpenWindowAction) {
+        shared.page = page
+        if let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("settings") == true }) {
+            w.makeKeyAndOrderFront(nil)
+        } else {
+            openWindow(id: "settings")
+        }
+        NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
 /// Something that needs a confirmation before it is deleted.
 enum PendingDelete: Identifiable {
     case theme, restoreThemes, group(UUID), tile(UUID)
@@ -106,6 +123,12 @@ struct SettingsView: View {
                 .toolbar { toolbar }
         }
         .frame(minWidth: 780, minHeight: 720)
+        .onReceive(SettingsNav.shared.$page) { p in
+            guard let p else { return }
+            tab = p
+            search = ""
+            DispatchQueue.main.async { SettingsNav.shared.page = nil }
+        }
         .confirmationDialog(deleteTitle, isPresented: Binding(
             get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }
         ), presenting: pendingDelete) { item in
