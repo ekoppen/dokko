@@ -51,13 +51,17 @@ extension SettingsView {
                     compactSlider("Text size", $laptop.overviewStyle.textSize, 10...32)
                 }
                 GridRow {
+                    HStack {
+                        Text("Columns")
+                        Spacer()
+                        Text("\(laptop.overviewStyle.columns)").monospacedDigit().foregroundStyle(.secondary)
+                        Stepper("", value: $laptop.overviewStyle.columns, in: 2...12).labelsHidden()
+                    }
                     if laptop.overviewStyle.fullScreen {
-                        Color.clear.frame(height: 1)
+                        Color.clear.frame(height: 1)   // no corners in full screen
                     } else {
                         compactSlider("Corner radius", $laptop.overviewStyle.cornerRadius, 0...60)
                     }
-                    Stepper("Columns: \(laptop.overviewStyle.columns)",
-                            value: $laptop.overviewStyle.columns, in: 2...12)
                 }
                 GridRow {
                     HStack {
@@ -129,19 +133,20 @@ extension SettingsView {
 
     /// The elements of a custom tab: tiles with their own width and size.
     @ViewBuilder
-    private func widgetEditor(_ t: Binding<OverviewTabConfig>) -> some View {
+    func widgetEditor(_ t: Binding<OverviewTabConfig>) -> some View {
         let all = TileStore.shared.tiles.filter { $0.kind != .group }
         ForEach(t.widgets) { $w in
             let tile = all.first { $0.id == w.tile }
             HStack {
                 Image(systemName: "arrow.turn.down.right").foregroundStyle(.tertiary).frame(width: 20)
-                Text(tile?.title ?? "Deleted tile").frame(width: 140, alignment: .leading).lineLimit(1)
-                Stepper("Width \(w.span)×", value: $w.span, in: 1...6).fixedSize()
-                Picker("Size", selection: $w.scale) {
+                Text(tile?.title ?? "Deleted tile").lineLimit(1)
+                Spacer()
+                Text("Width \(w.span)×").monospacedDigit().foregroundStyle(.secondary)
+                Stepper("", value: $w.span, in: 1...6).labelsHidden()
+                Picker("", selection: $w.scale) {
                     Text("S").tag(1.0); Text("M").tag(1.5); Text("L").tag(2.0); Text("XL").tag(3.0)
                 }
-                .pickerStyle(.segmented).frame(width: 200)
-                Spacer()
+                .pickerStyle(.segmented).labelsHidden().frame(width: 150)
                 Button { t.wrappedValue.widgets.removeAll { $0.id == w.id } } label: {
                     Image(systemName: "minus.circle.fill")
                 }
@@ -177,18 +182,18 @@ extension SettingsView {
                 Spacer()
                 Text("\(Int(value.wrappedValue))\(unit)").monospacedDigit().foregroundStyle(.secondary)
             }
-            Slider(value: value, in: range)
+            Slider(value: value, in: range).labelsHidden()
         }
         .frame(minWidth: 180)
     }
 
     @ViewBuilder
-    private func overviewTabRow(_ t: Binding<OverviewTabConfig>) -> some View {
+    func overviewTabRow(_ t: Binding<OverviewTabConfig>) -> some View {
         let tabs = laptop.overviewTabs
         let i = tabs.firstIndex { $0.id == t.wrappedValue.id } ?? 0
         HStack {
             Image(systemName: t.wrappedValue.kind.symbol).frame(width: 20)
-            TextField("Name", text: t.title).frame(width: 140)
+            TextField("", text: t.title, prompt: Text("Name")).labelsHidden().frame(width: 140)
             switch t.wrappedValue.kind {
             case .folder:
                 Text(t.wrappedValue.path.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "No folder")
@@ -228,3 +233,32 @@ extension SettingsView {
         if t.wrappedValue.title == OverviewTabKind.folder.label { t.wrappedValue.title = url.lastPathComponent }
     }
 }
+
+#if DEBUG
+/// DOKKO_SNAPSHOT=<file.png>: draws the Overview settings page with sample data (nothing is saved).
+enum OverviewSettingsSnapshot {
+    static func run(to path: String) {
+        let sv = SettingsView(store: ThemeStore.shared)
+        var cfg = OverviewTabConfig(.custom, "Status")
+        if let t = TileStore.shared.tiles.first { cfg.widgets = [OverviewWidget(tile: t.id)] }
+        let root = Form {
+            Section { sv.overviewTabRow(.constant(OverviewTabConfig(.dock, "Apps"))); sv.overviewTabRow(.constant(cfg))
+                      sv.widgetEditor(.constant(cfg)) }
+            sv.overviewTab
+        }
+        .formStyle(.grouped).toggleStyle(.switch).multilineTextAlignment(.leading)
+        .frame(width: 820, height: 1900)
+        .environment(\.colorScheme, .dark)
+        let host = NSHostingView(rootView: root)
+        host.frame = NSRect(x: 0, y: 0, width: 820, height: 1900)
+        let w = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        w.appearance = NSAppearance(named: .darkAqua)
+        w.contentView = host
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+        host.cacheDisplay(in: host.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+    }
+}
+#endif
