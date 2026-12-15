@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 /// Settings pages. Appearance pages edit the selected theme, App pages apply to the whole app.
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case themes, dock, colors, icons, effects, general, groups, tiles, integrations
+    case themes, dock, colors, icons, effects, general, overview, groups, tiles, integrations
 
     var id: String { rawValue }
     /// Pages that edit the selected theme.
@@ -21,6 +21,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .icons: return "app"
         case .effects: return "sparkles"
         case .general: return "gearshape"
+        case .overview: return "square.grid.3x3"
         case .groups: return "folder"
         case .tiles: return "rectangle.split.3x1"
         case .integrations: return "link"
@@ -38,6 +39,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .effects: return "magnification zoom reach hover glow dim desaturate animation spring wobble bounce fade"
         case .general: return "dokko macos dock windows overlap room hide accessibility wallpaper desktops spaces "
             + "updates version token downloads trash recent apps"
+        case .overview: return "overview hotkey launcher tabs all apps folder finder group search size columns blur corner"
         case .groups: return "group popup apps names"
         case .tiles: return "tiles clock weather vpn cpu battery shell command button folder server claude json spacing"
         case .integrations: return "home assistant lights scenes entities button style scripts hooks"
@@ -202,6 +204,7 @@ struct SettingsView: View {
         case .icons: iconsTab
         case .effects: effectsTab
         case .general: generalTab
+        case .overview: overviewTab
         case .groups: groupsTab
         case .tiles: tilesTab
         case .integrations: integrationsTab

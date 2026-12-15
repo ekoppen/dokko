@@ -261,7 +261,7 @@ final class TileStore: ObservableObject {
             let id = t.id
             return (k, { TileStore.shared.tiles.first { $0.id == id }.map(TileStore.shared.perform) })
         } : []
-        if let k = LaptopMode.shared.overviewHotKey { list.append((k, { Overview.shared.toggle() })) }
+        if LaptopMode.shared.overviewEnabled, let k = LaptopMode.shared.overviewHotKey { list.append((k, { Overview.shared.toggle() })) }
         HotKeys.shared.register(list)
     }
 

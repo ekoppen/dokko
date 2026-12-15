@@ -15,7 +15,7 @@ final class Overview {
         if let p = panel, p.isVisible { close(); return }
         close()
         state.query = ""
-        state.selection = 0
+        state.switchTo(min(state.tabIndex, max(state.tabs.count - 1, 0)))   // reloads folders and all apps
         let size = NSSize(width: Self.style.width, height: Self.style.height)
         let p = KeyPanel(contentRect: NSRect(origin: .zero, size: size),
                          styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -46,8 +46,8 @@ final class Overview {
     func handle(_ e: NSEvent) -> Bool {
         let s = state
         let cmd = e.modifierFlags.contains(.command)
-        if cmd, let n = Int(e.charactersIgnoringModifiers ?? ""), (1...OverviewTab.allCases.count).contains(n) {
-            s.switchTo(OverviewTab.allCases[n - 1]); return true
+        if cmd, let n = Int(e.charactersIgnoringModifiers ?? ""), s.tabs.indices.contains(n - 1) {
+            s.switchTo(n - 1); return true
         }
         switch Int(e.keyCode) {
         case kVK_Escape: close()
@@ -73,11 +73,6 @@ final class Overview {
     }
 }
 
-enum OverviewTab: String, CaseIterable, Identifiable {
-    case apps = "Apps", open = "Open", tiles = "Tiles"
-    var id: String { rawValue }
-}
-
 enum OverviewEntry: Identifiable {
     case app(DockItem), tile(TileConfig)
     var id: String {
@@ -90,8 +85,10 @@ enum OverviewEntry: Identifiable {
 
 final class OverviewState: ObservableObject {
     @Published var query = "" { didSet { if query != oldValue { selection = 0 } } }
-    @Published var tab: OverviewTab = .apps
+    @Published var tabIndex = 0
     @Published var selection = 0
+    /// Items of an "All apps" or folder tab, read when the tab opens.
+    @Published private(set) var loaded: [DockItem] = []
     /// The entry being dragged, for live reordering.
     var dragging: String?
 
@@ -99,10 +96,17 @@ final class OverviewState: ObservableObject {
     var entries: [OverviewEntry] {
         let q = query.trimmingCharacters(in: .whitespaces)
         func match(_ s: String) -> Bool { q.isEmpty || s.localizedCaseInsensitiveContains(q) }
-        switch tab {
-        case .apps, .open:
-            let all = DockModel.shared.items.flatMap { $0.groupID == nil ? [$0] : $0.members }
-            return all.filter { (tab == .apps || $0.isRunning) && match($0.name) }.map(OverviewEntry.app)
+        guard let tab = current else { return [] }
+        let model = DockModel.shared
+        switch tab.kind {
+        case .dock, .open:
+            let all = model.items.flatMap { $0.groupID == nil ? [$0] : $0.members }
+            return all.filter { (tab.kind == .dock || $0.isRunning) && match($0.name) }.map(OverviewEntry.app)
+        case .group:
+            let members = model.items.first { $0.groupID != nil && $0.groupID == tab.group }?.members ?? []
+            return members.filter { match($0.name) }.map(OverviewEntry.app)
+        case .allApps, .folder:
+            return loaded.filter { match($0.name) }.map(OverviewEntry.app)
         case .tiles:
             let store = TileStore.shared
             guard store.enabled else { return [] }
@@ -157,15 +161,23 @@ final class OverviewState: ObservableObject {
         }
     }
 
-    func switchTo(_ t: OverviewTab) {
-        tab = t
+    var tabs: [OverviewTabConfig] { LaptopMode.shared.overviewTabs }
+    var current: OverviewTabConfig? { tabs.indices.contains(tabIndex) ? tabs[tabIndex] : nil }
+
+    func switchTo(_ i: Int) {
+        tabIndex = i
         selection = 0
+        switch current?.kind {
+        case .allApps: loaded = OverviewSources.allApps()
+        case .folder: loaded = current?.path.map(OverviewSources.folder) ?? []
+        default: loaded = []
+        }
     }
 
     func cycleTab(_ by: Int) {
-        let all = OverviewTab.allCases
-        let i = all.firstIndex(of: tab) ?? 0
-        switchTo(all[(i + by + all.count) % all.count])
+        let n = tabs.count
+        guard n > 0 else { return }
+        switchTo((tabIndex + by + n) % n)
     }
 }
 
@@ -188,12 +200,13 @@ struct OverviewView: View {
         let entries = state.entries
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 6) {
-                ForEach(Array(OverviewTab.allCases.enumerated()), id: \.element) { i, t in
-                    Button { state.switchTo(t) } label: {
-                        Text(t.rawValue)
-                            .font(.system(size: text + 2, weight: state.tab == t ? .semibold : .regular))
+                ForEach(Array(state.tabs.enumerated()), id: \.element.id) { i, t in
+                    let on = state.tabIndex == i
+                    Button { state.switchTo(i) } label: {
+                        Text(t.title)
+                            .font(.system(size: text + 2, weight: on ? .semibold : .regular))
                             .padding(.horizontal, 16).padding(.vertical, 8)
-                            .background(Capsule().fill(state.tab == t ? Color.accentColor.opacity(0.25) : .clear))
+                            .background(Capsule().fill(on ? Color.accentColor.opacity(0.25) : .clear))
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -202,7 +215,7 @@ struct OverviewView: View {
                 Spacer()
                 Text("Tab switches").font(.system(size: text - 2)).foregroundStyle(.secondary)
             }
-            TextField("Search \(state.tab.rawValue.lowercased())", text: $state.query)
+            TextField("Search \((state.current?.title ?? "").lowercased())", text: $state.query)
                 .textFieldStyle(.plain)
                 .font(.system(size: text * 1.6))
                 .padding(12)
@@ -223,7 +236,7 @@ struct OverviewView: View {
                     }
                     .padding(4)
                     if entries.isEmpty {
-                        Text(state.tab == .open && state.query.isEmpty ? "No apps open" : "Nothing found")
+                        Text(state.current?.kind == .open && state.query.isEmpty ? "No apps open" : "Nothing found")
                             .font(.system(size: text + 2)).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity).padding(.top, 40)
                     }
@@ -292,10 +305,15 @@ struct OverviewDrop: DropDelegate {
 enum OverviewSelfTest {
     static func run() {
         let s = OverviewState()
-        s.switchTo(.tiles); s.cycleTab(1)
-        assert(s.tab == .apps)
-        s.cycleTab(-1)
-        assert(s.tab == .tiles)
+        let n = s.tabs.count
+        s.switchTo(0); s.cycleTab(-1)
+        assert(s.tabIndex == max(n - 1, 0))
+        s.cycleTab(1)
+        assert(s.tabIndex == 0)
+        // Old settings without tabs get the three tabs from before; unknown keys are ignored.
+        let t = try? JSONDecoder().decode(OverviewTabConfig.self, from: Data(#"{"kind":"folder","path":"/tmp","x":1}"#.utf8))
+        assert(t?.kind == .folder && t?.title == "Finder folder" && t?.path == "/tmp")
+        assert(!OverviewSources.allApps().isEmpty)
         s.selection = 3; s.query = "x"
         assert(s.selection == 0)
         s.move(-1)

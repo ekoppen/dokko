@@ -11,6 +11,8 @@ final class LaptopMode: ObservableObject {
     @Published var compactOnBuiltIn = false { didSet { save(); refresh() } }
     @Published var overviewHotKey: HotKey? = nil { didSet { save(); TileStore.shared.registerHotKeys() } }
     @Published var overviewStyle = OverviewStyle() { didSet { save() } }
+    @Published var overviewEnabled = true { didSet { save(); TileStore.shared.registerHotKeys() } }
+    @Published var overviewTabs = OverviewTabConfig.defaults { didSet { save() } }
     /// True while compact mode applies (setting on and the main screen is built-in).
     @Published private(set) var active = false
 
@@ -19,6 +21,8 @@ final class LaptopMode: ObservableObject {
         var compactOnBuiltIn: Bool?
         var overviewHotKey: HotKey?
         var overviewStyle: OverviewStyle?
+        var overviewEnabled: Bool?
+        var overviewTabs: [OverviewTabConfig]?
     }
     private var bag = Set<AnyCancellable>()
 
@@ -29,6 +33,8 @@ final class LaptopMode: ObservableObject {
             _compactOnBuiltIn = Published(initialValue: b.compactOnBuiltIn ?? false)
             _overviewHotKey = Published(initialValue: b.overviewHotKey)
             _overviewStyle = Published(initialValue: b.overviewStyle ?? OverviewStyle())
+            _overviewEnabled = Published(initialValue: b.overviewEnabled ?? true)
+            _overviewTabs = Published(initialValue: b.overviewTabs ?? OverviewTabConfig.defaults)
         }
         active = Self.compute(compactOnBuiltIn)
     }
@@ -43,7 +49,8 @@ final class LaptopMode: ObservableObject {
 
     private func save() {
         let b = Blob(compactOnBuiltIn: compactOnBuiltIn, overviewHotKey: overviewHotKey,
-                     overviewStyle: overviewStyle)
+                     overviewStyle: overviewStyle, overviewEnabled: overviewEnabled,
+                     overviewTabs: overviewTabs)
         if let data = try? JSONEncoder().encode(b) { UserDefaults.standard.set(data, forKey: key) }
     }
 
