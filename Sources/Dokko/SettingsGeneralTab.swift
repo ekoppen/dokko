@@ -9,6 +9,13 @@ extension SettingsView {
         Section {
             featureRow("dock.rectangle", "Use Dokko as my dock",
                        "While Dokko's dock is shown, the macOS Dock is hidden.", $store.dockEnabled)
+            featureRow("lightbulb", "Show tips",
+                       "Key help in the overview and the extra explanations under settings.", $showHints)
+            featureRow("app.badge", "Notification badges",
+                       WindowAvoider.isTrusted
+                       ? "Badges (like unread mail) on icons in the dock and the overview."
+                       : "Badges (like unread mail) are read from the macOS Dock: this needs Accessibility access, see Other windows below.",
+                       $showBadges)
         } header: {
             sectionHeader("Dokko", "dock.rectangle")
         }

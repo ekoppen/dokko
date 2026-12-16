@@ -207,6 +207,7 @@ struct OverviewView: View {
     @ObservedObject private var tiles = TileStore.shared
     @ObservedObject private var theme = ThemeStore.shared
     @ObservedObject private var laptop = LaptopMode.shared
+    @AppStorage(Hints.key) private var showHints = true
 
     private var style: OverviewStyle { laptop.overviewStyle }
     private var icon: CGFloat { CGFloat(style.iconSize) }
@@ -232,7 +233,9 @@ struct OverviewView: View {
                     .help("⌘\(i + 1)")
                 }
                 Spacer()
-                Text("Tab switches").font(.system(size: text - 2)).foregroundStyle(.secondary)
+                if showHints {
+                    Text("Tab switches").font(.system(size: text - 2)).foregroundStyle(.secondary)
+                }
                 Button {
                     close()
                     SettingsNav.show(.overview, openWindow: openWindow)
@@ -265,8 +268,10 @@ struct OverviewView: View {
                     if let e = state.selected { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(e.id) } }
                 }
             }
-            Text("Arrows move · Enter opens · Tab or ⌘1–9 switches tabs · Esc closes")
-                .font(.system(size: text - 2)).foregroundStyle(.secondary)
+            if showHints {
+                Text("Arrows move · Enter opens · Tab or ⌘1–9 switches tabs · Esc closes")
+                    .font(.system(size: text - 2)).foregroundStyle(.secondary)
+            }
         }
         .padding(24)
         .frame(width: size.width, height: size.height)
@@ -301,6 +306,7 @@ struct OverviewView: View {
             case .app(let item):
                 DockIconImage(item: item, theme: theme.theme, size: icon)
                     .frame(width: icon, height: icon)
+                    .overlay(alignment: .topTrailing) { BadgeOverlay(item: item, size: icon) }
                 Text(item.name).font(.system(size: text, weight: .medium)).lineLimit(1)
             case .tile(let t):
                 // One tile unit in the grid; the tile's own tap is off so the cell handles the click.

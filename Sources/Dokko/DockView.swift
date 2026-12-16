@@ -268,6 +268,7 @@ struct DockIconView: View {
             }
             .frame(width: size, height: size)
             .background { glowView(size) }
+            .overlay(alignment: .topTrailing) { BadgeOverlay(item: item, size: size) }
 
             Circle()
                 .fill(theme.indicatorColor.color)

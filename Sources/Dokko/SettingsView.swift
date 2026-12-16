@@ -93,6 +93,8 @@ struct SettingsView: View {
     @ObservedObject var spaces = SpaceStore.shared
     @State var updateTokenInput = ""
     @AppStorage("dokko.settingsFloating") var floating = false
+    @AppStorage(Hints.key) var showHints = true
+    @AppStorage(Badges.key) var showBadges = true
     @State var tab: SettingsTab = .dock
     @State var search = ""
     @State var tokenInput = ""
@@ -321,8 +323,20 @@ func featureRow(_ symbol: String, _ title: String, _ detail: String, _ isOn: Bin
     .toggleStyle(.switch)
 }
 
-func note(_ text: String) -> some View {
-    Text(text).font(.caption).foregroundStyle(.secondary)
+enum Hints {
+    /// UserDefaults key of "Show tips": key help in the overview and the notes under settings.
+    static let key = "dokko.showHints"
+}
+
+func note(_ text: String) -> some View { Note(text: text) }
+
+private struct Note: View {
+    let text: String
+    @AppStorage(Hints.key) private var show = true
+
+    var body: some View {
+        if show { Text(text).font(.caption).foregroundStyle(.secondary) }
+    }
 }
 
 func warning(_ text: String) -> some View {
