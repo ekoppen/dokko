@@ -210,7 +210,13 @@ struct OverviewView: View {
     @AppStorage(Hints.key) private var showHints = true
     @State var boardDrag: BoardDrag?
 
-    private var style: OverviewStyle { laptop.overviewStyle }
+    /// The overview's look, with the current tab's own background color and picture.
+    private var style: OverviewStyle {
+        var s = laptop.overviewStyle
+        if let t = state.current?.tint { s.tint = t }
+        if let i = state.current?.image { s.image = i }
+        return s
+    }
     var icon: CGFloat { CGFloat(style.iconSize) }
     private var text: CGFloat { CGFloat(style.textSize) }
     private var columns: [GridItem] {
@@ -364,7 +370,7 @@ enum OverviewSelfTest {
         assert(s.tabIndex == 0)
         // Old settings without tabs get the three tabs from before; unknown keys are ignored.
         let t = try? JSONDecoder().decode(OverviewTabConfig.self, from: Data(#"{"kind":"folder","path":"/tmp","x":1}"#.utf8))
-        assert(t?.kind == .folder && t?.title == "Finder folder" && t?.path == "/tmp")
+        assert(t?.kind == .folder && t?.title == "Finder folder" && t?.path == "/tmp" && t?.tint == nil && t?.image == nil)
         assert(!OverviewSources.allApps().isEmpty)
         // Custom tab elements: width clamped to 1...6; old styles get no picture and a window, not full screen.
         let w = try? JSONDecoder().decode(OverviewWidget.self,

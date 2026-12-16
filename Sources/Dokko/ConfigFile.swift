@@ -9,9 +9,14 @@ import AppKit
 /// Tokens stay in the Keychain and are never written here. Values Dokko changes by itself
 /// (selected theme, recent apps) stay local, so two synced Macs don't keep prompting each other.
 enum ConfigFile {
-    /// ~/.config/dokko: settings file, themes and hooks.
-    static let folder = FileManager.default.homeDirectoryForCurrentUser
+    /// ~/.config/dokko, unless another folder was chosen: settings file, themes and hooks.
+    static let defaultFolder = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent(".config/dokko", isDirectory: true)
+    /// UserDefaults key of a chosen folder (per Mac, not in the file itself).
+    static let folderKey = "dokko.configFolder"
+    /// Read once at launch; changing it restarts Dokko.
+    static let folder = UserDefaults.standard.string(forKey: folderKey)
+        .map { URL(fileURLWithPath: $0, isDirectory: true) } ?? defaultFolder
     static let url = folder.appendingPathComponent("settings.json")
     /// Prefix of Dokko's UserDefaults keys; the file leaves it out.
     private static let prefix = "dokko."
@@ -36,8 +41,8 @@ enum ConfigFile {
     /// Moves the folder of older versions (~/.config/dockstudio) to ~/.config/dokko.
     static func migrateFolder() {
         let fm = FileManager.default
-        let old = folder.deletingLastPathComponent().appendingPathComponent("dockstudio", isDirectory: true)
-        guard fm.fileExists(atPath: old.path), !fm.fileExists(atPath: folder.path) else { return }
+        let old = defaultFolder.deletingLastPathComponent().appendingPathComponent("dockstudio", isDirectory: true)
+        guard folder == defaultFolder, fm.fileExists(atPath: old.path), !fm.fileExists(atPath: folder.path) else { return }
         do { try fm.moveItem(at: old, to: folder) } catch { NSLog("Dokko: couldn't move \(old.path): \(error)") }
     }
 
@@ -49,7 +54,7 @@ enum ConfigFile {
     /// Per-Mac state that should not travel with the settings.
     private static let localKeys: Set<String> = [
         "dokko.onboarded", "dokko.didModifyDock", "dokko.prevAutohide", "dokko.settingsFloating",
-        "dokko.selected", "dokko.migrated",
+        "dokko.selected", "dokko.migrated", folderKey,
     ]
     /// Local fields inside a data key.
     private static let localFields: [String: [String]] = ["dokko.dockprefs": ["recent"]]
@@ -178,6 +183,30 @@ enum ConfigFile {
             lastText = nil
             save()   // write this Mac's settings back over the file
         }
+    }
+
+    /// Uses another folder (nil: back to ~/.config/dokko) and restarts.
+    /// A folder that already holds a settings file is loaded at launch (the file wins);
+    /// otherwise this Mac's settings, themes and hooks are copied there first.
+    static func moveFolder(to new: URL?) {
+        let target = new ?? defaultFolder
+        guard target.standardizedFileURL != folder.standardizedFileURL else { return }
+        let fm = FileManager.default
+        if !fm.fileExists(atPath: target.appendingPathComponent("settings.json").path) {
+            try? fm.createDirectory(at: target, withIntermediateDirectories: true)
+            for name in (try? fm.contentsOfDirectory(atPath: folder.path)) ?? [] {
+                let src = folder.appendingPathComponent(name), dest = target.appendingPathComponent(name)
+                // Skip what exists there, and the new folder itself when it lies inside the old one.
+                guard !fm.fileExists(atPath: dest.path), !(target.path + "/").hasPrefix(src.path + "/") else { continue }
+                do { try fm.copyItem(at: src, to: dest) }
+                catch { NSLog("Dokko: couldn't copy \(name) to \(target.path): \(error)") }
+            }
+        }
+        if let new { UserDefaults.standard.set(new.path, forKey: folderKey) }
+        else { UserDefaults.standard.removeObject(forKey: folderKey) }
+        UserDefaults.standard.synchronize()
+        NSLog("Dokko: settings folder is now \(target.path)")
+        restart()
     }
 
     private static func restart() {

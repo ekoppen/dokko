@@ -22,11 +22,18 @@ extension SettingsView {
         Section {
             ForEach($laptop.overviewTabs) { $t in
                 overviewTabRow($t)
-                if t.kind == .custom { widgetEditor($t) }
+                if expandedTabs.contains(t.id) {
+                    if t.kind == .custom { widgetEditor($t) }
+                    tabBackgroundRow($t)
+                }
             }
             Menu("Add tab") {
                 ForEach(OverviewTabKind.allCases) { k in
-                    Button { laptop.overviewTabs.append(OverviewTabConfig(k)) } label: {
+                    Button {
+                        let t = OverviewTabConfig(k)
+                        laptop.overviewTabs.append(t)
+                        expandedTabs.insert(t.id)
+                    } label: {
                         Label(k.label, systemImage: k.symbol)
                     }
                 }
@@ -131,6 +138,33 @@ extension SettingsView {
         laptop.overviewStyle.image = url.path
     }
 
+    /// A tab's own background color and picture; without them it uses the overview's look.
+    func tabBackgroundRow(_ t: Binding<OverviewTabConfig>) -> some View {
+        HStack {
+            Image(systemName: "arrow.turn.down.right").foregroundStyle(.tertiary).frame(width: 20)
+            Text("Background").foregroundStyle(.secondary)
+            ColorPicker("", selection: Binding(get: { t.wrappedValue.tint?.color ?? laptop.overviewStyle.background },
+                                               set: { t.wrappedValue.tint = RGBA(color: $0) }),
+                        supportsOpacity: false)
+                .labelsHidden()
+            if t.wrappedValue.tint != nil {
+                Button("Overview's color") { t.wrappedValue.tint = nil }
+            }
+            Spacer()
+            Text(t.wrappedValue.image.map { ($0 as NSString).lastPathComponent } ?? "Overview's picture")
+                .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            Button("Picture…") {
+                let p = NSOpenPanel()
+                p.allowedContentTypes = [.image]
+                if p.runModal() == .OK, let url = p.url { t.wrappedValue.image = url.path }
+            }
+            if t.wrappedValue.image != nil {
+                Button { t.wrappedValue.image = nil } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.borderless).foregroundStyle(.secondary).help("Use the overview's picture")
+            }
+        }
+    }
+
     /// The elements of a custom tab: tiles with their own width and size.
     @ViewBuilder
     func widgetEditor(_ t: Binding<OverviewTabConfig>) -> some View {
@@ -191,7 +225,19 @@ extension SettingsView {
     func overviewTabRow(_ t: Binding<OverviewTabConfig>) -> some View {
         let tabs = laptop.overviewTabs
         let i = tabs.firstIndex { $0.id == t.wrappedValue.id } ?? 0
+        let id = t.wrappedValue.id
+        let open = expandedTabs.contains(id)
         HStack {
+            Button {
+                withAnimation(.easeOut(duration: 0.15)) {
+                    if open { expandedTabs.remove(id) } else { expandedTabs.insert(id) }
+                }
+            } label: {
+                Image(systemName: "chevron.right").rotationEffect(.degrees(open ? 90 : 0))
+                    .frame(width: 14).contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .help(open ? "Collapse" : "Show elements and background")
             Image(systemName: t.wrappedValue.kind.symbol).frame(width: 20)
             TextField("", text: t.title, prompt: Text("Name")).labelsHidden().frame(width: 140)
             switch t.wrappedValue.kind {

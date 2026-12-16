@@ -94,6 +94,8 @@ struct SettingsView: View {
     @State var updateTokenInput = ""
     @AppStorage("dokko.settingsFloating") var floating = false
     @AppStorage(Hints.key) var showHints = true
+    /// Overview tabs opened up on the Overview page, to show their elements and background.
+    @State var expandedTabs: Set<UUID> = []
     @AppStorage(Badges.key) var showBadges = true
     @State var tab: SettingsTab = .dock
     @State var search = ""

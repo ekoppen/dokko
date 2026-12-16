@@ -38,6 +38,8 @@ struct OverviewTabConfig: Codable, Identifiable, Equatable {
     var path: String? = nil    // folder
     var group: UUID? = nil     // dock group
     var widgets: [OverviewWidget] = []   // custom tab
+    var tint: RGBA? = nil      // own background color; nil = the overview's
+    var image: String? = nil   // own background picture; nil = the overview's
 
     init(_ kind: OverviewTabKind, _ title: String? = nil) {
         self.kind = kind
@@ -52,6 +54,8 @@ struct OverviewTabConfig: Codable, Identifiable, Equatable {
         path = c.get(.path, String?.none)
         group = c.get(.group, UUID?.none)
         widgets = c.get(.widgets, [OverviewWidget]())
+        tint = c.get(.tint, RGBA?.none)
+        image = c.get(.image, String?.none)
     }
 
     /// The tabs before they could be chosen: the overview looks the same after the update.

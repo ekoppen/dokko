@@ -102,6 +102,22 @@ extension SettingsView {
         DesktopsSection()
 
         Section {
+            HStack {
+                Text((ConfigFile.folder.path as NSString).abbreviatingWithTildeInPath)
+                    .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                Spacer()
+                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([ConfigFile.url]) }
+                Button("Change…") { chooseConfigFolder() }
+                if ConfigFile.folder != ConfigFile.defaultFolder {
+                    Button("Use ~/.config/dokko") { ConfigFile.moveFolder(to: nil) }
+                }
+            }
+            note("Dokko keeps a copy of its settings in settings.json here, next to the themes and hooks folders. Put it in a synced folder or a dotfiles repo to share settings between Macs. Changing the folder restarts Dokko: a folder that already has a settings file is loaded, otherwise your settings are copied there. Tokens stay in the Keychain.")
+        } header: {
+            sectionHeader("Settings file", "doc.text")
+        }
+
+        Section {
             LabeledContent("Current version", value: updater.currentVersion)
             featureRow("arrow.down.circle", "Check for updates at launch",
                        "Looks for a new version on GitHub when Dokko starts.", $updater.autoCheck)
@@ -131,5 +147,16 @@ extension SettingsView {
         } header: {
             sectionHeader("Updates", "arrow.down.circle")
         }
+    }
+
+    private func chooseConfigFolder() {
+        let p = NSOpenPanel()
+        p.canChooseDirectories = true
+        p.canChooseFiles = false
+        p.canCreateDirectories = true
+        p.prompt = "Use this folder"
+        p.directoryURL = ConfigFile.folder.deletingLastPathComponent()
+        guard p.runModal() == .OK, let url = p.url else { return }
+        ConfigFile.moveFolder(to: url)
     }
 }
