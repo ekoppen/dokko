@@ -53,6 +53,8 @@ final class Overview {
         if cmd, let n = Int(e.charactersIgnoringModifiers ?? ""), s.tabs.indices.contains(n - 1) {
             s.switchTo(n - 1); return true
         }
+        // A web page gets every key but Esc, also when nothing in it has focus yet.
+        if s.current?.kind == .web, Int(e.keyCode) != kVK_Escape { return false }
         switch Int(e.keyCode) {
         case kVK_Escape: close()
         case kVK_Tab: s.cycleTab(e.modifierFlags.contains(.shift) ? -1 : 1)
@@ -70,6 +72,9 @@ final class Overview {
     func open(_ entry: OverviewEntry) {
         switch entry {
         case .app(let item): DockModel.shared.open(item); close()
+        case .site(let s):
+            if let u = s.link { NSWorkspace.shared.open(u) }
+            close()
         case .tile(let t), .widget(let t, _):
             if t.kind != .group { close() }
             TileStore.shared.perform(t)
@@ -78,9 +83,10 @@ final class Overview {
 }
 
 enum OverviewEntry: Identifiable {
-    case app(DockItem), tile(TileConfig), widget(TileConfig, OverviewWidget)
+    case app(DockItem), tile(TileConfig), widget(TileConfig, OverviewWidget), site(OverviewSite)
     var id: String {
         switch self {
+        case .site(let s): return "site:" + s.id.uuidString
         case .widget(_, let w): return "widget:" + w.id.uuidString
         case .app(let i): return "app:" + i.id
         case .tile(let t): return "tile:" + t.id.uuidString
@@ -116,6 +122,10 @@ final class OverviewState: ObservableObject {
             let all = TileStore.shared.tiles
             return tab.widgets.compactMap { w in all.first { $0.id == w.tile }.map { OverviewEntry.widget($0, w) } }
                 .filter { if case .widget(let t, _) = $0 { return match(t.title) }; return false }
+        case .websites:
+            return tab.sites.filter { match($0.title) || match($0.url) }.map(OverviewEntry.site)
+        case .web:
+            return []
         case .tiles:
             let store = TileStore.shared
             guard store.enabled else { return [] }
@@ -166,6 +176,14 @@ final class OverviewState: ObservableObject {
             t.edge = y.edge
             all.insert(t, at: to)
             store.tiles = all
+        case (.site(let x), .site(let y)):
+            let laptop = LaptopMode.shared
+            guard laptop.overviewTabs.indices.contains(tabIndex) else { return }
+            var ss = laptop.overviewTabs[tabIndex].sites
+            guard let from = ss.firstIndex(where: { $0.id == x.id }),
+                  let to = ss.firstIndex(where: { $0.id == y.id }) else { return }
+            ss.insert(ss.remove(at: from), at: to)
+            laptop.overviewTabs[tabIndex].sites = ss
         case (.widget(_, let x), .widget(_, let y)):
             let laptop = LaptopMode.shared
             guard laptop.overviewTabs.indices.contains(tabIndex) else { return }
@@ -253,28 +271,33 @@ struct OverviewView: View {
                 .buttonStyle(.plain)
                 .help("Overview settings")
             }
-            TextField("Search \((state.current?.title ?? "").lowercased())", text: $state.query)
-                .textFieldStyle(.plain)
-                .font(.system(size: text * 1.6))
-                .padding(12)
-                .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.08)))
-            GeometryReader { g in ScrollViewReader { proxy in
-                ScrollView {
-                    if state.current?.kind == .custom {
-                        board(entries, size: CGSize(width: g.size.width - 8, height: g.size.height - 8)).padding(4)
-                    } else {
-                        LazyVGrid(columns: columns, spacing: 16) { cells(entries) }.padding(4)
+            if let tab = state.current, tab.kind == .web {
+                OverviewWebPage(tab: tab.id, url: tab.url.flatMap { OverviewSite(title: "", url: $0).link })
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            } else {
+                TextField("Search \((state.current?.title ?? "").lowercased())", text: $state.query)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: text * 1.6))
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.08)))
+                GeometryReader { g in ScrollViewReader { proxy in
+                    ScrollView {
+                        if state.current?.kind == .custom {
+                            board(entries, size: CGSize(width: g.size.width - 8, height: g.size.height - 8)).padding(4)
+                        } else {
+                            LazyVGrid(columns: columns, spacing: 16) { cells(entries) }.padding(4)
+                        }
+                        if entries.isEmpty {
+                            Text(state.current?.kind == .open && state.query.isEmpty ? "No apps open" : "Nothing found")
+                                .font(.system(size: text + 2)).foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity).padding(.top, 40)
+                        }
                     }
-                    if entries.isEmpty {
-                        Text(state.current?.kind == .open && state.query.isEmpty ? "No apps open" : "Nothing found")
-                            .font(.system(size: text + 2)).foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity).padding(.top, 40)
+                    .onChange(of: state.selection) { _ in
+                        if let e = state.selected { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(e.id) } }
                     }
-                }
-                .onChange(of: state.selection) { _ in
-                    if let e = state.selected { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(e.id) } }
-                }
-            } }
+                } }
+            }
             if showHints {
                 Text("Arrows move · Enter opens · Tab or ⌘1–9 switches tabs · Esc closes")
                     .font(.system(size: text - 2)).foregroundStyle(.secondary)
@@ -321,6 +344,9 @@ struct OverviewView: View {
                          theme: tiles.sideTheme(t.side, main: theme.theme), size: icon)
                     .allowsHitTesting(false)
                 Text(t.title).font(.system(size: text, weight: .medium)).lineLimit(1)
+            case .site(let s):
+                SiteIconView(site: s, size: icon)
+                Text(s.title).font(.system(size: text, weight: .medium)).lineLimit(1)
             case .widget(let t, let w):
                 // A custom tab shows the tile at its chosen width and size.
                 TileView(tile: { var c = t; c.span = w.span; return c }(),

@@ -24,13 +24,18 @@ extension SettingsView {
                 overviewTabRow($t)
                 if expandedTabs.contains(t.id) {
                     if t.kind == .custom { widgetEditor($t) }
+                    if t.kind == .websites { sitesEditor($t) }
                     tabBackgroundRow($t)
                 }
             }
             Menu("Add tab") {
                 ForEach(OverviewTabKind.allCases) { k in
                     Button {
-                        let t = OverviewTabConfig(k)
+                        var t = OverviewTabConfig(k)
+                        if k == .web {   // most likely a Home Assistant dashboard
+                            t.url = HAStore.shared.config.baseURL
+                            t.title = "Home Assistant"
+                        }
                         laptop.overviewTabs.append(t)
                         expandedTabs.insert(t.id)
                     } label: {
@@ -136,6 +141,52 @@ extension SettingsView {
         p.allowsMultipleSelection = false
         guard p.runModal() == .OK, let url = p.url else { return }
         laptop.overviewStyle.image = url.path
+    }
+
+    /// The websites of a Websites tab: add them by hand or import a bookmark folder.
+    @ViewBuilder
+    func sitesEditor(_ t: Binding<OverviewTabConfig>) -> some View {
+        ForEach(t.sites) { $site in
+            HStack {
+                Image(systemName: "arrow.turn.down.right").foregroundStyle(.tertiary).frame(width: 20)
+                SiteIconView(site: site, size: 20)
+                TextField("", text: $site.title, prompt: Text("Name")).labelsHidden().frame(width: 140)
+                TextField("", text: $site.url, prompt: Text("Address")).labelsHidden()
+                Button { t.wrappedValue.sites.removeAll { $0.id == site.id } } label: {
+                    Image(systemName: "minus.circle.fill")
+                }
+                .buttonStyle(.borderless).foregroundStyle(.secondary).help("Remove")
+            }
+        }
+        HStack {
+            Image(systemName: "arrow.turn.down.right").foregroundStyle(.tertiary).frame(width: 20)
+            Button("Add website") { t.wrappedValue.sites.append(OverviewSite(title: "", url: "")) }
+            bookmarkMenu("Import from Chrome", Bookmarks.chromeFolders, into: t)
+            if let safari = Bookmarks.safariFolders {
+                bookmarkMenu("Import from Safari", safari, into: t)
+            } else {
+                Button("Import from Safari…") { Bookmarks.openFullDiskAccess() }
+                    .help("Safari's bookmarks need Full Disk Access for Dokko")
+            }
+            Spacer()
+        }
+        if Bookmarks.safariFolders == nil {
+            note("To import from Safari, turn on Dokko in System Settings > Privacy & Security > Full Disk Access, then restart Dokko.")
+        }
+    }
+
+    @ViewBuilder
+    private func bookmarkMenu(_ title: String, _ folders: [Bookmarks.Folder]?, into t: Binding<OverviewTabConfig>) -> some View {
+        Menu(title) {
+            ForEach(folders ?? []) { f in
+                Button("\(f.id) (\(f.sites.count))") {
+                    let have = Set(t.wrappedValue.sites.map(\.url))
+                    t.wrappedValue.sites += f.sites.filter { !have.contains($0.url) }
+                }
+            }
+        }
+        .fixedSize()
+        .disabled(folders?.isEmpty ?? true)
     }
 
     /// A tab's own background color and picture; without them it uses the overview's look.
@@ -248,6 +299,13 @@ extension SettingsView {
             case .custom:
                 Text("\(t.wrappedValue.widgets.count) element\(t.wrappedValue.widgets.count == 1 ? "" : "s")")
                     .foregroundStyle(.secondary)
+            case .websites:
+                Text("\(t.wrappedValue.sites.count) website\(t.wrappedValue.sites.count == 1 ? "" : "s")")
+                    .foregroundStyle(.secondary)
+            case .web:
+                TextField("", text: Binding(get: { t.wrappedValue.url ?? "" }, set: { t.wrappedValue.url = $0 }),
+                          prompt: Text("Address, e.g. http://homeassistant.local:8123/lovelace/0"))
+                    .labelsHidden()
             case .group:
                 Picker("", selection: t.group) {
                     Text("Choose a group").tag(UUID?.none)
@@ -287,16 +345,22 @@ enum OverviewSettingsSnapshot {
         let sv = SettingsView(store: ThemeStore.shared)
         var cfg = OverviewTabConfig(.custom, "Status")
         if let t = TileStore.shared.tiles.first { cfg.widgets = [OverviewWidget(tile: t.id)] }
+        var sites = OverviewTabConfig(.websites)
+        sites.sites = [OverviewSite(title: "GitHub", url: "github.com"), OverviewSite(title: "Nieuws", url: "nos.nl")]
+        var web = OverviewTabConfig(.web, "Home Assistant")
+        web.url = "http://homeassistant.local:8123/lovelace/0"
         let root = Form {
             Section { sv.overviewTabRow(.constant(OverviewTabConfig(.dock, "Apps"))); sv.overviewTabRow(.constant(cfg))
-                      sv.widgetEditor(.constant(cfg)) }
+                      sv.widgetEditor(.constant(cfg))
+                      sv.overviewTabRow(.constant(sites)); sv.sitesEditor(.constant(sites))
+                      sv.overviewTabRow(.constant(web)) }
             sv.overviewTab
         }
         .formStyle(.grouped).toggleStyle(.switch).multilineTextAlignment(.leading)
-        .frame(width: 820, height: 1900)
+        .frame(width: 820, height: 2600)
         .environment(\.colorScheme, .dark)
         let host = NSHostingView(rootView: root)
-        host.frame = NSRect(x: 0, y: 0, width: 820, height: 1900)
+        host.frame = NSRect(x: 0, y: 0, width: 820, height: 2600)
         let w = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
         w.appearance = NSAppearance(named: .darkAqua)
         w.contentView = host

@@ -3,7 +3,7 @@ import AppKit
 
 /// What a tab in the overview shows.
 enum OverviewTabKind: String, Codable, CaseIterable, Identifiable {
-    case dock, open, tiles, allApps, folder, group, custom
+    case dock, open, tiles, allApps, folder, group, custom, websites, web
     var id: String { rawValue }
 
     var label: String {
@@ -15,6 +15,8 @@ enum OverviewTabKind: String, Codable, CaseIterable, Identifiable {
         case .folder: return "Finder folder"
         case .group: return "Group"
         case .custom: return "Custom"
+        case .websites: return "Websites"
+        case .web: return "Web page"
         }
     }
 
@@ -27,6 +29,8 @@ enum OverviewTabKind: String, Codable, CaseIterable, Identifiable {
         case .folder: return "folder"
         case .group: return "square.stack"
         case .custom: return "square.grid.2x2"
+        case .websites: return "globe"
+        case .web: return "macwindow"
         }
     }
 }
@@ -38,6 +42,8 @@ struct OverviewTabConfig: Codable, Identifiable, Equatable {
     var path: String? = nil    // folder
     var group: UUID? = nil     // dock group
     var widgets: [OverviewWidget] = []   // custom tab
+    var sites: [OverviewSite] = []       // websites tab
+    var url: String? = nil               // web page tab
     var tint: RGBA? = nil      // own background color; nil = the overview's
     var image: String? = nil   // own background picture; nil = the overview's
 
@@ -54,6 +60,8 @@ struct OverviewTabConfig: Codable, Identifiable, Equatable {
         path = c.get(.path, String?.none)
         group = c.get(.group, UUID?.none)
         widgets = c.get(.widgets, [OverviewWidget]())
+        sites = c.get(.sites, [OverviewSite]())
+        url = c.get(.url, String?.none)
         tint = c.get(.tint, RGBA?.none)
         image = c.get(.image, String?.none)
     }
