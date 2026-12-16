@@ -204,13 +204,14 @@ struct OverviewView: View {
     let close: () -> Void
     @Environment(\.openWindow) private var openWindow
     @ObservedObject private var model = DockModel.shared
-    @ObservedObject private var tiles = TileStore.shared
-    @ObservedObject private var theme = ThemeStore.shared
-    @ObservedObject private var laptop = LaptopMode.shared
+    @ObservedObject var tiles = TileStore.shared
+    @ObservedObject var theme = ThemeStore.shared
+    @ObservedObject var laptop = LaptopMode.shared
     @AppStorage(Hints.key) private var showHints = true
+    @State var boardDrag: BoardDrag?
 
     private var style: OverviewStyle { laptop.overviewStyle }
-    private var icon: CGFloat { CGFloat(style.iconSize) }
+    var icon: CGFloat { CGFloat(style.iconSize) }
     private var text: CGFloat { CGFloat(style.textSize) }
     private var columns: [GridItem] {
         Array(repeating: GridItem(.flexible(), spacing: 12), count: max(style.columns, 1))
@@ -251,10 +252,10 @@ struct OverviewView: View {
                 .font(.system(size: text * 1.6))
                 .padding(12)
                 .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.08)))
-            ScrollViewReader { proxy in
+            GeometryReader { g in ScrollViewReader { proxy in
                 ScrollView {
                     if state.current?.kind == .custom {
-                        FlowLayout { cells(entries) }.padding(4)
+                        board(entries, size: CGSize(width: g.size.width - 8, height: g.size.height - 8)).padding(4)
                     } else {
                         LazyVGrid(columns: columns, spacing: 16) { cells(entries) }.padding(4)
                     }
@@ -267,7 +268,7 @@ struct OverviewView: View {
                 .onChange(of: state.selection) { _ in
                     if let e = state.selected { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(e.id) } }
                 }
-            }
+            } }
             if showHints {
                 Text("Arrows move · Enter opens · Tab or ⌘1–9 switches tabs · Esc closes")
                     .font(.system(size: text - 2)).foregroundStyle(.secondary)
@@ -300,7 +301,7 @@ struct OverviewView: View {
     }
 
     @ViewBuilder
-    private func cell(_ entry: OverviewEntry, selected: Bool) -> some View {
+    func cell(_ entry: OverviewEntry, selected: Bool) -> some View {
         VStack(spacing: 6) {
             switch entry {
             case .app(let item):

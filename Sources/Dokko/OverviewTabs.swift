@@ -101,6 +101,8 @@ struct OverviewWidget: Codable, Identifiable, Equatable {
     var tile: UUID
     var span = 1        // 1...6 units wide
     var scale = 1.5     // times the overview's icon size
+    var x: Int?         // place on the tab's grid, in cells; nil = first free spot
+    var y: Int?
 
     init(tile: UUID) { self.tile = tile }
 
@@ -110,46 +112,8 @@ struct OverviewWidget: Codable, Identifiable, Equatable {
         tile = try c.decode(UUID.self, forKey: .tile)
         span = min(max(c.get(.span, 1), 1), 6)
         scale = c.get(.scale, 1.5)
-    }
-}
-
-/// Lays out views left to right and wraps to the next line, for elements of different widths.
-struct FlowLayout: Layout {
-    var spacing: CGFloat = 16
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = arrange(proposal.width ?? .infinity, subviews)
-        return CGSize(width: proposal.width ?? rows.map(\.width).max() ?? 0,
-                      height: rows.last.map { $0.y + $0.height } ?? 0)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for row in arrange(bounds.width, subviews) {
-            for (i, x) in zip(row.items, row.xs) {
-                subviews[i].place(at: CGPoint(x: bounds.minX + x, y: bounds.minY + row.y), proposal: .unspecified)
-            }
-        }
-    }
-
-    private struct Row { var items: [Int] = []; var xs: [CGFloat] = []; var y: CGFloat = 0
-                         var width: CGFloat = 0; var height: CGFloat = 0 }
-
-    private func arrange(_ maxWidth: CGFloat, _ subviews: Subviews) -> [Row] {
-        var rows = [Row()]
-        for i in subviews.indices {
-            let size = subviews[i].sizeThatFits(.unspecified)
-            if !rows[rows.count - 1].items.isEmpty, rows[rows.count - 1].width + size.width > maxWidth {
-                let last = rows[rows.count - 1]
-                rows.append(Row(y: last.y + last.height + spacing))
-            }
-            var r = rows[rows.count - 1]
-            r.items.append(i)
-            r.xs.append(r.width)
-            r.width += size.width + spacing
-            r.height = max(r.height, size.height)
-            rows[rows.count - 1] = r
-        }
-        return rows
+        x = c.get(.x, nil)
+        y = c.get(.y, nil)
     }
 }
 
