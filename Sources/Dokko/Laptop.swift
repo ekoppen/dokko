@@ -8,11 +8,17 @@ import Combine
 final class LaptopMode: ObservableObject {
     static let shared = LaptopMode()
 
-    @Published var compactOnBuiltIn = false { didSet { save(); refresh() } }
+    @Published var compactOnBuiltIn = false { didSet { save(); refresh(); TileStore.shared.registerHotKeys() } }
     @Published var overviewHotKey: HotKey? = nil { didSet { save(); TileStore.shared.registerHotKeys() } }
     @Published var overviewStyle = OverviewStyle() { didSet { save() } }
     @Published var overviewEnabled = true { didSet { save(); TileStore.shared.registerHotKeys() } }
     @Published var overviewTabs = OverviewTabConfig.defaults { didSet { save() } }
+    /// In compact mode: bring the dock in when the pointer pushes against its screen edge.
+    @Published var revealAtEdge = false { didSet { save(); refresh() } }
+    /// In compact mode: show or hide the dock with this hotkey.
+    @Published var dockHotKey: HotKey? = nil { didSet { save(); refresh(); TileStore.shared.registerHotKeys() } }
+    /// Compact mode keeps a (hidden) dock that can be brought in.
+    var canReveal: Bool { revealAtEdge || dockHotKey != nil }
     /// True while compact mode applies (setting on and the main screen is built-in).
     @Published private(set) var active = false
 
@@ -23,6 +29,8 @@ final class LaptopMode: ObservableObject {
         var overviewStyle: OverviewStyle?
         var overviewEnabled: Bool?
         var overviewTabs: [OverviewTabConfig]?
+        var revealAtEdge: Bool?
+        var dockHotKey: HotKey?
     }
     private var bag = Set<AnyCancellable>()
 
@@ -35,6 +43,8 @@ final class LaptopMode: ObservableObject {
             _overviewStyle = Published(initialValue: b.overviewStyle ?? OverviewStyle())
             _overviewEnabled = Published(initialValue: b.overviewEnabled ?? true)
             _overviewTabs = Published(initialValue: b.overviewTabs ?? OverviewTabConfig.defaults)
+            _revealAtEdge = Published(initialValue: b.revealAtEdge ?? false)
+            _dockHotKey = Published(initialValue: b.dockHotKey)
         }
         active = Self.compute(compactOnBuiltIn)
     }
@@ -50,7 +60,7 @@ final class LaptopMode: ObservableObject {
     private func save() {
         let b = Blob(compactOnBuiltIn: compactOnBuiltIn, overviewHotKey: overviewHotKey,
                      overviewStyle: overviewStyle, overviewEnabled: overviewEnabled,
-                     overviewTabs: overviewTabs)
+                     overviewTabs: overviewTabs, revealAtEdge: revealAtEdge, dockHotKey: dockHotKey)
         if let data = try? JSONEncoder().encode(b) { UserDefaults.standard.set(data, forKey: key) }
     }
 

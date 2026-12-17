@@ -20,6 +20,10 @@ final class DockWindowController {
     private var wantsHidden = false
     private var revealed = false
     private var fullScreenHidden = false
+    // Compact laptop mode with a dock that can be brought in (edge or hotkey).
+    private var compactHidden = false
+    /// Shown by the hotkey: stays until the pointer has been over the dock and leaves, or the hotkey again.
+    private var pinned = false
 
     private let store = ThemeStore.shared
     private let model = DockModel.shared
@@ -70,7 +74,7 @@ final class DockWindowController {
 
     /// Applies the current settings to the window and the system Dock.
     func apply() {
-        if store.dockEnabled && LaptopMode.shared.active {
+        if store.dockEnabled && LaptopMode.shared.active && !LaptopMode.shared.canReveal {
             // Compact laptop mode: Dokko stays in charge (macOS Dock hidden), but shows no dock.
             if !systemDockHidden {
                 systemDockHidden = true
@@ -79,6 +83,12 @@ final class DockWindowController {
             panel?.orderOut(nil)
             for p in edgePanels.values { p.orderOut(nil) }
         } else if store.dockEnabled {
+            let compact = LaptopMode.shared.active
+            if compact != compactHidden {
+                compactHidden = compact
+                revealed = false
+                pinned = false
+            }
             if panel == nil { createPanel() }
             if !systemDockHidden {
                 systemDockHidden = true
@@ -99,6 +109,14 @@ final class DockWindowController {
                 SystemDock.restore()
             }
         }
+    }
+
+    /// The compact-mode dock hotkey: show the dock, or hide it again.
+    func toggleCompactDock() {
+        guard compactHidden else { return }
+        revealed.toggle()
+        pinned = revealed
+        updateVisibility()
     }
 
     func restoreNow() {
@@ -124,7 +142,7 @@ final class DockWindowController {
 
     private func updateVisibility() {
         guard let panel else { return }
-        let hide = fullScreenHidden || (wantsHidden && !revealed)
+        let hide = fullScreenHidden || ((wantsHidden || compactHidden) && !revealed)
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = store.theme.fadeDuration
             panel.animator().alphaValue = hide ? 0 : 1
@@ -198,11 +216,14 @@ final class DockWindowController {
 
     private func mouseMoved() {
         refreshHitTest()
-        guard wantsHidden, let panel, let screen = NSScreen.screens.first else { return }
+        guard wantsHidden || compactHidden, let panel, let screen = NSScreen.screens.first else { return }
         let loc = NSEvent.mouseLocation
         let f = panel.frame
         let s = screen.frame
-        if !revealed {
+        if pinned {
+            if DockHover.shared.mouse != nil { pinned = false }   // been over the dock: leaving hides it again
+        } else if !revealed {
+            guard !compactHidden || wantsHidden || LaptopMode.shared.revealAtEdge else { return }
             // Mouse pushed against the screen edge the dock sits at.
             let atEdge: Bool
             switch store.theme.edge {

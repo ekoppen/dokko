@@ -22,8 +22,15 @@ extension SettingsView {
 
         Section {
             featureRow("laptopcomputer", "Compact on the laptop screen and in Screen Sharing",
-                       "When the main screen is a laptop's own display, or the virtual screen of a Screen Sharing session (High Performance), Dokko shows no dock. Use the overview hotkey instead; with a herdr agents tile, its status sits in the menu bar.",
+                       "When the main screen is a laptop's own display, or the virtual screen of a Screen Sharing session (High Performance), Dokko hides its dock. Use the overview hotkey, or bring the dock in with the options below; with a herdr agents tile, its status sits in the menu bar.",
                        $laptop.compactOnBuiltIn)
+            if laptop.compactOnBuiltIn {
+                featureRow("cursorarrow.and.square.on.square.dashed", "Show the dock at the screen edge",
+                           "In compact mode, push the pointer against the bottom of the screen to bring the dock in. It hides again when the pointer moves away.",
+                           $laptop.revealAtEdge)
+                HotKeyField(key: $laptop.dockHotKey)
+                note("In compact mode this hotkey shows the dock, and hides it again.")
+            }
             note(LaptopMode.mainScreenIsScreenSharing
                  ? "This screen is a Screen Sharing screen: compact mode \(laptop.active ? "is on now" : "would apply here")."
                  : LaptopMode.mainScreenIsBuiltIn
