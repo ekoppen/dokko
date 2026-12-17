@@ -53,8 +53,8 @@ final class Overview {
         if cmd, let n = Int(e.charactersIgnoringModifiers ?? ""), s.tabs.indices.contains(n - 1) {
             s.switchTo(n - 1); return true
         }
-        // A web page gets every key but Esc, also when nothing in it has focus yet.
-        if s.current?.kind == .web, Int(e.keyCode) != kVK_Escape { return false }
+        // A web page gets every key but Esc and Tab (switches tabs), also when nothing in it has focus yet.
+        if s.current?.kind == .web, ![kVK_Escape, kVK_Tab].contains(Int(e.keyCode)) { return false }
         switch Int(e.keyCode) {
         case kVK_Escape: close()
         case kVK_Tab: s.cycleTab(e.modifierFlags.contains(.shift) ? -1 : 1)
