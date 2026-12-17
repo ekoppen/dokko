@@ -136,6 +136,11 @@ final class Updater: ObservableObject {
             .joined(separator: "\n")
     }
 
+    /// The unpacked app's version must be the one offered, and newer than the running one (no downgrades).
+    static func acceptable(_ inside: String, offered: String, current: String) -> Bool {
+        !isNewer(inside, than: offered) && !isNewer(offered, than: inside) && isNewer(inside, than: current)
+    }
+
     static func verify(_ data: Data, signature: String, publicKey: String = publicKey) -> Bool {
         guard let sig = Data(base64Encoded: signature.trimmingCharacters(in: .whitespacesAndNewlines)),
               let raw = Data(base64Encoded: publicKey),
@@ -214,6 +219,14 @@ final class Updater: ObservableObject {
                 return
             }
             let newApp = out.appendingPathComponent(appName)
+            // The signature proves the zip is Dokko's, not which version: an older signed release could be
+            // offered as newer. So the app inside must be the offered version, and newer than this one.
+            let inside = Bundle(url: newApp)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+            guard let inside, Self.acceptable(inside, offered: version, current: currentVersion) else {
+                NSLog("Dokko: update offered as \(version) contains \(inside ?? "no version"); not installed")
+                status = "The download holds version \(inside ?? "?"), not \(version). It isn't installed."
+                return
+            }
             guard FileManager.default.isWritableFile(atPath: appURL.deletingLastPathComponent().path) else {
                 status = "No write permission for \(appURL.deletingLastPathComponent().path)."
                 return
@@ -271,6 +284,10 @@ enum UpdaterSelfTest {
         let list = [(draft: true, prerelease: false), (draft: false, prerelease: true), (draft: false, prerelease: false)]
         assert(Updater.pick(list, beta: false) == 2 && Updater.pick(list, beta: true) == 1)
         assert(Updater.pick([(draft: false, prerelease: true)], beta: false) == nil)
+        // No downgrade: the app inside must be the offered version and newer than the running one.
+        assert(Updater.acceptable("0.61", offered: "0.61", current: "0.60"))
+        assert(!Updater.acceptable("0.58", offered: "0.61", current: "0.60"))
+        assert(!Updater.acceptable("0.60", offered: "0.60", current: "0.60"))
         assert(Updater.plainNotes("## What's new\n\n- Badges\n**Full Changelog**: x") == "What's new\n- Badges")
         print("updater selftest ok")
     }
