@@ -25,6 +25,7 @@ extension SettingsView {
                 if expandedTabs.contains(t.id) {
                     if t.kind == .custom { widgetEditor($t) }
                     if t.kind == .websites { sitesEditor($t) }
+                    if t.kind == .web { webEditor($t) }
                     tabBackgroundRow($t)
                 }
             }
@@ -33,7 +34,8 @@ extension SettingsView {
                     Button {
                         var t = OverviewTabConfig(k)
                         if k == .web {   // most likely a Home Assistant dashboard
-                            t.url = HAStore.shared.config.baseURL
+                            t.url = HAStore.shared.config.baseURL + "/lovelace"
+                            t.dashboardOnly = true
                             t.title = "Home Assistant"
                         }
                         laptop.overviewTabs.append(t)
@@ -168,10 +170,46 @@ extension SettingsView {
                 Button("Import from Safari…") { Bookmarks.openFullDiskAccess() }
                     .help("Safari's bookmarks need Full Disk Access for Dokko")
             }
+            Button("Bookmarks file…") { chooseBookmarksFile() }
+                .help("A bookmarks file exported from a browser, e.g. Safari: File > Export > Bookmarks")
+            if !fileFolders.isEmpty { bookmarkMenu("From file", fileFolders, into: t) }
             Spacer()
         }
         if Bookmarks.safariFolders == nil {
-            note("To import from Safari, turn on Dokko in System Settings > Privacy & Security > Full Disk Access, then restart Dokko.")
+            note("Safari: \(Bookmarks.safariError ?? "no access"). Turn on Dokko in System Settings > Privacy & Security > Full Disk Access, or export Safari's bookmarks (File > Export > Bookmarks) and use Bookmarks file….")
+        }
+    }
+
+    private func chooseBookmarksFile() {
+        let p = NSOpenPanel()
+        p.allowedContentTypes = [.html]
+        guard p.runModal() == .OK, let url = p.url, let text = try? String(contentsOf: url, encoding: .utf8) else { return }
+        fileFolders = Bookmarks.html(text)
+    }
+
+    /// A web page tab: for Home Assistant, pick a dashboard and show only that.
+    @ViewBuilder
+    func webEditor(_ t: Binding<OverviewTabConfig>) -> some View {
+        let base = HAStore.shared.config.baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        HStack {
+            Image(systemName: "arrow.turn.down.right").foregroundStyle(.tertiary).frame(width: 20)
+            Menu("Home Assistant dashboard") {
+                ForEach(haDashboards) { d in
+                    Button(d.title) {
+                        t.wrappedValue.url = base + "/" + d.id
+                        t.wrappedValue.dashboardOnly = true
+                    }
+                }
+            }
+            .fixedSize()
+            .disabled(haDashboards.isEmpty)
+            Toggle("Only the dashboard", isOn: t.dashboardOnly)
+                .help("Hides Home Assistant's sidebar and top bar")
+            Spacer()
+        }
+        .task { if haDashboards.isEmpty { haDashboards = await HAStore.shared.dashboards() } }
+        if haDashboards.isEmpty {
+            note("Dashboards are listed once Home Assistant is set up with a token on the Integrations page.")
         }
     }
 
@@ -179,7 +217,7 @@ extension SettingsView {
     private func bookmarkMenu(_ title: String, _ folders: [Bookmarks.Folder]?, into t: Binding<OverviewTabConfig>) -> some View {
         Menu(title) {
             ForEach(folders ?? []) { f in
-                Button("\(f.id) (\(f.sites.count))") {
+                Button("\(f.name) (\(f.sites.count))") {
                     let have = Set(t.wrappedValue.sites.map(\.url))
                     t.wrappedValue.sites += f.sites.filter { !have.contains($0.url) }
                 }

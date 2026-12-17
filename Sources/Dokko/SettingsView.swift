@@ -96,6 +96,9 @@ struct SettingsView: View {
     @AppStorage(Hints.key) var showHints = true
     /// Overview tabs opened up on the Overview page, to show their elements and background.
     @State var expandedTabs: Set<UUID> = []
+    /// Home Assistant dashboards, for a web page tab; and folders of a chosen bookmarks file.
+    @State var haDashboards: [HADashboard] = []
+    @State var fileFolders: [Bookmarks.Folder] = []
     @AppStorage(Badges.key) var showBadges = true
     @State var tab: SettingsTab = .dock
     @State var search = ""

@@ -217,7 +217,7 @@ final class HAStore: ObservableObject {
     @Published var status = ""
     @Published var tokenSaved = false
 
-    private var cachedToken: String?
+    private(set) var cachedToken: String?
     private var polling = false
 
     init() {

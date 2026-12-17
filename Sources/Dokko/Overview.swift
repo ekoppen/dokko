@@ -272,7 +272,8 @@ struct OverviewView: View {
                 .help("Overview settings")
             }
             if let tab = state.current, tab.kind == .web {
-                OverviewWebPage(tab: tab.id, url: tab.url.flatMap { OverviewSite(title: "", url: $0).link })
+                OverviewWebPage(tab: tab.id, url: tab.url.flatMap { OverviewSite(title: "", url: $0).link },
+                                dashboardOnly: tab.dashboardOnly)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
             } else {
                 TextField("Search \((state.current?.title ?? "").lowercased())", text: $state.query)

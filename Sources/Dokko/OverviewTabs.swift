@@ -44,6 +44,7 @@ struct OverviewTabConfig: Codable, Identifiable, Equatable {
     var widgets: [OverviewWidget] = []   // custom tab
     var sites: [OverviewSite] = []       // websites tab
     var url: String? = nil               // web page tab
+    var dashboardOnly = false            // web page tab with Home Assistant: no HA sidebar and top bar
     var tint: RGBA? = nil      // own background color; nil = the overview's
     var image: String? = nil   // own background picture; nil = the overview's
 
@@ -62,6 +63,7 @@ struct OverviewTabConfig: Codable, Identifiable, Equatable {
         widgets = c.get(.widgets, [OverviewWidget]())
         sites = c.get(.sites, [OverviewSite]())
         url = c.get(.url, String?.none)
+        dashboardOnly = c.get(.dashboardOnly, false)
         tint = c.get(.tint, RGBA?.none)
         image = c.get(.image, String?.none)
     }
