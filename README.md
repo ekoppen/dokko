@@ -16,7 +16,15 @@ Applications. The app isn't notarized, so the first time, right-click it and cho
 (or run `xattr -dr com.apple.quarantine /Applications/Dokko.app`).
 
 Dokko lives in the menu bar. Updates can be installed from the menu bar icon or from
-Settings > General.
+Settings > General. Every release is signed: Dokko only installs an update whose signature
+matches, so a damaged or false download is refused. Stable versions are tagged `vX.Y`; test
+versions (`vX.Y-beta.N`) are only offered when Settings > General > Test versions is on.
+
+## Uninstall
+
+Quit Dokko from the menu bar icon (this puts the real Dock back), then move `Dokko.app` to the
+Trash. Settings are in `~/.config/dokko` and `~/Library/Preferences/nl.doorkoppen.dokko.plist`;
+tokens are in the Keychain under "Dokko".
 
 ## Features
 
@@ -117,7 +125,10 @@ Older versions used `~/.config/dockstudio`; Dokko moves that folder to `~/.confi
 
 ## If the real Dock stays hidden (e.g. after a crash)
 
-Choose "Restore real Dock" from the menu bar icon, or run in Terminal:
+This should not happen: when Dokko starts, a small watchdog starts with it. If Dokko stops without
+putting the real Dock back (a crash, Force Quit, or the app deleted while running), the watchdog
+restores the Dock within a few seconds, unless a new Dokko is already running. If the Dock still
+stays hidden, choose "Restore real Dock" from the menu bar icon, or run in Terminal:
 
 ```
 defaults delete com.apple.dock autohide-delay

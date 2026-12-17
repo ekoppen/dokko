@@ -121,6 +121,9 @@ extension SettingsView {
             LabeledContent("Current version", value: updater.currentVersion)
             featureRow("arrow.down.circle", "Check for updates at launch",
                        "Looks for a new version on GitHub when Dokko starts.", $updater.autoCheck)
+            featureRow("testtube.2", "Test versions",
+                       "Also offer pre-releases with the newest features. They are tested less; stable versions are recommended.",
+                       $updater.beta)
             HStack {
                 Button("Check for updates") { Task { await updater.check() } }
                     .disabled(updater.busy)
@@ -131,6 +134,13 @@ extension SettingsView {
                 if updater.busy { ProgressView().controlSize(.small) }
             }
             if !updater.status.isEmpty { note(updater.status) }
+            if let notes = updater.notes, !notes.isEmpty, let v = updater.availableVersion {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("What's new in \(v)").font(.headline)
+                    Text(notes).font(.callout).textSelection(.enabled)
+                }
+            }
+            note("Updates are only installed when their signature matches Dokko's, so a damaged or false download is refused.")
             DisclosureGroup("Private repository access") {
                 SecureField("GitHub token", text: $updateTokenInput)
                     .textFieldStyle(.roundedBorder)

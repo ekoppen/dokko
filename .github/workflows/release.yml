@@ -1,7 +1,9 @@
 name: Release
 
-# Builds Dokko.app on a macOS runner and attaches the zip to the release.
-# Triggered by pushing a tag, for example: git tag v1.0 && git push origin v1.0
+# Builds Dokko.app on a macOS runner, signs the zip and attaches both to the release.
+# Triggered by pushing a tag: v1.0 is a stable release, v1.1-beta.1 (any tag with a "-") a test version.
+# The app installs an update only when its signature (zip.sig) matches; the signing key is the
+# DOKKO_UPDATE_KEY secret (made with: swift scripts/sign-update.swift keygen).
 on:
   push:
     tags: ["v*"]
@@ -15,6 +17,8 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # all tags, for the release notes
 
       - name: Show toolchain
         run: |
@@ -33,18 +37,36 @@ jobs:
           ditto -c -k --keepParent Dokko.app "$NAME"
           echo "ASSET=$NAME" >> "$GITHUB_ENV"
 
+      - name: Sign zip
+        env:
+          DOKKO_UPDATE_KEY: ${{ secrets.DOKKO_UPDATE_KEY }}
+        run: |
+          [ -n "$DOKKO_UPDATE_KEY" ] || { echo "::error::DOKKO_UPDATE_KEY secret is missing"; exit 1; }
+          swift scripts/sign-update.swift sign "$ASSET" > "$ASSET.sig"
+
+      - name: Release notes
+        run: |
+          PREV=$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+          { echo "## What's new"; echo
+            git log --no-merges --format='- %s' ${PREV:+$PREV..}"$GITHUB_REF_NAME"
+          } > notes.md
+          cat notes.md
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: Dokko-app
-          path: ${{ env.ASSET }}
+          path: |
+            ${{ env.ASSET }}
+            ${{ env.ASSET }}.sig
 
       - name: Create GitHub release
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "$ASSET" \
+          FLAGS=""
+          case "$GITHUB_REF_NAME" in *-*) FLAGS="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" "$ASSET" "$ASSET.sig" \
             --title "Dokko $GITHUB_REF_NAME" \
-            --generate-notes \
-            --prerelease
+            --notes-file notes.md $FLAGS

@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import CryptoKit
 
 /// Looks for new releases on GitHub and installs them (replaces the app and relaunches).
 @MainActor
@@ -8,6 +9,10 @@ final class Updater: ObservableObject {
 
     static let repo = "ekoppen/dokko"
     private let autoKey = "dokko.autoCheckUpdates"
+    private let betaKey = "dokko.betaUpdates"
+    /// Releases are signed in CI with the matching private key (scripts/sign-update.swift);
+    /// an update whose signature doesn't match is never installed.
+    nonisolated static let publicKey = "1LpzfCCCL3oGMtiwCCT7boptOC8YUFohTbnyJAb0A/M="
     private let tokenAccount = "github"
 
     @Published var status = ""
@@ -17,8 +22,15 @@ final class Updater: ObservableObject {
     @Published var autoCheck: Bool {
         didSet { UserDefaults.standard.set(autoCheck, forKey: autoKey) }
     }
+    /// Also offer test versions (pre-releases), not only stable ones.
+    @Published var beta: Bool {
+        didSet { UserDefaults.standard.set(beta, forKey: betaKey); availableVersion = nil; notes = nil }
+    }
+    /// What's new in the available version.
+    @Published var notes: String?
 
     private var assetURL: URL?
+    private var signatureURL: URL?
     private var cachedToken: String?
 
     var currentVersion: String {
@@ -28,6 +40,7 @@ final class Updater: ObservableObject {
     private init() {
         let d = UserDefaults.standard
         autoCheck = d.object(forKey: autoKey) == nil ? true : d.bool(forKey: autoKey)
+        beta = d.bool(forKey: betaKey)
         let t = Keychain.get(account: tokenAccount)
         cachedToken = t
         tokenSaved = t != nil
@@ -52,6 +65,8 @@ final class Updater: ObservableObject {
         struct Asset: Decodable { let name: String; let url: String }
         let tag_name: String
         let draft: Bool
+        let prerelease: Bool
+        let body: String?
         let assets: [Asset]
     }
 
@@ -84,7 +99,7 @@ final class Updater: ObservableObject {
             }
             let releases = try JSONDecoder().decode([Release].self, from: data)
             let arch = Self.arch
-            guard let rel = releases.first(where: { !$0.draft }),
+            guard let rel = Self.pick(releases.map { ($0.draft, $0.prerelease) }, beta: beta).map({ releases[$0] }),
                   let asset = rel.assets.first(where: { $0.name.hasSuffix(".zip") && $0.name.contains(arch) })
                         ?? rel.assets.first(where: { $0.name.hasSuffix(".zip") }) else {
                 if !silent { status = "No release found." }
@@ -94,15 +109,38 @@ final class Updater: ObservableObject {
             if Self.isNewer(latest, than: currentVersion) {
                 availableVersion = latest
                 assetURL = URL(string: asset.url)
+                signatureURL = rel.assets.first { $0.name == asset.name + ".sig" }.flatMap { URL(string: $0.url) }
+                notes = rel.body.map(Self.plainNotes)
                 status = "Version \(latest) is available (you have \(currentVersion))."
             } else {
                 availableVersion = nil
                 assetURL = nil
+                notes = nil
                 if !silent { status = "You're up to date (\(currentVersion))." }
             }
         } catch {
             if !silent { status = "Check failed: \(error.localizedDescription)" }
         }
+    }
+
+    /// Index of the newest release to offer: no drafts, and pre-releases only on the beta channel.
+    static func pick(_ releases: [(draft: Bool, prerelease: Bool)], beta: Bool) -> Int? {
+        releases.firstIndex { !$0.draft && (beta || !$0.prerelease) }
+    }
+
+    /// Release notes without Markdown headings and the "Full Changelog" link.
+    static func plainNotes(_ body: String) -> String {
+        body.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && !$0.hasPrefix("**Full Changelog") }
+            .map { $0.hasPrefix("#") ? $0.trimmingCharacters(in: CharacterSet(charactersIn: "# ")) : $0 }
+            .joined(separator: "\n")
+    }
+
+    static func verify(_ data: Data, signature: String, publicKey: String = publicKey) -> Bool {
+        guard let sig = Data(base64Encoded: signature.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let raw = Data(base64Encoded: publicKey),
+              let key = try? Curve25519.Signing.PublicKey(rawRepresentation: raw) else { return false }
+        return key.isValidSignature(sig, for: data)
     }
 
     static var arch: String {
@@ -142,6 +180,20 @@ final class Updater: ObservableObject {
                 for: makeRequest(assetURL, accept: "application/octet-stream"))
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
             guard code == 200 else { status = "Download failed (error \(code))."; return }
+
+            status = "Checking the signature…"
+            guard let signatureURL else {
+                status = "This release isn't signed, so it isn't installed. Download it from GitHub yourself if you trust it."
+                return
+            }
+            let (sig, sigResp) = try await URLSession.shared.data(
+                for: makeRequest(signatureURL, accept: "application/octet-stream"))
+            guard (sigResp as? HTTPURLResponse)?.statusCode == 200,
+                  Self.verify(try Data(contentsOf: tmp), signature: String(decoding: sig, as: UTF8.self)) else {
+                NSLog("Dokko: update \(version) has no valid signature; not installed")
+                status = "The download's signature doesn't match. It may be damaged or not from Dokko, so it isn't installed."
+                return
+            }
 
             status = "Unpacking…"
             let work = FileManager.default.temporaryDirectory
@@ -200,3 +252,27 @@ final class Updater: ObservableObject {
         return p.terminationStatus
     }
 }
+
+#if DEBUG
+@MainActor
+enum UpdaterSelfTest {
+    static func run() {
+        // A signature made like scripts/sign-update.swift does is accepted; other data or keys are not.
+        let key = Curve25519.Signing.PrivateKey()
+        let pub = key.publicKey.rawRepresentation.base64EncodedString()
+        let zip = Data("Dokko.app".utf8)
+        let sig = (try? key.signature(for: zip))?.base64EncodedString() ?? ""
+        assert(Updater.verify(zip, signature: sig + "\n", publicKey: pub))
+        assert(!Updater.verify(Data("other".utf8), signature: sig, publicKey: pub))
+        assert(!Updater.verify(zip, signature: sig))   // Dokko's own key didn't make it
+        assert(!Updater.verify(zip, signature: "not base64!", publicKey: pub))
+        assert(Data(base64Encoded: Updater.publicKey)?.count == 32)
+        // Channels: stable skips pre-releases and drafts; beta takes the newest.
+        let list = [(draft: true, prerelease: false), (draft: false, prerelease: true), (draft: false, prerelease: false)]
+        assert(Updater.pick(list, beta: false) == 2 && Updater.pick(list, beta: true) == 1)
+        assert(Updater.pick([(draft: false, prerelease: true)], beta: false) == nil)
+        assert(Updater.plainNotes("## What's new\n\n- Badges\n**Full Changelog**: x") == "What's new\n- Badges")
+        print("updater selftest ok")
+    }
+}
+#endif
