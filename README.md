@@ -33,9 +33,23 @@ tokens are in the Keychain under "Dokko".
 - **Groups:** combine apps into a single icon (click to expand). Set up via Settings > Groups or by
   right-clicking an app.
 - **Context menu:** open, show in Finder, hide/quit, add to a group, pin or remove from the dock
-  (inside Dokko only; the real Dock is left untouched). Drag an app out of the dock to remove it.
-- **Downloads, Trash and recent apps:** switch each on or off in Settings > General, with the
-  number of recent apps to show.
+  (inside Dokko only; the real Dock is left untouched). Drag an app out of the dock to remove it,
+  or drag it along the dock to reorder.
+- **Downloads, Trash, clipboard history and recent apps:** switch each on or off in Settings >
+  General, with the number of recent apps to show. The clipboard history keeps the last 20 texts
+  in memory only and skips secrets from password managers.
+- **Notification badges:** unread counts (like mail) on icons in the dock and the overview, read
+  from the real Dock (needs Accessibility).
+- **Overview:** a launcher on a hotkey, as a window or full screen, with its own look and
+  background. Tabs (rename, reorder, own color or picture per tab) show your apps, tiles, a free
+  grid of widgets you drag into place, websites (added by hand or imported from a Safari or
+  Chrome bookmark folder or an exported bookmarks file) or a web page such as a Home Assistant
+  dashboard, shown without Home Assistant's sidebar if you like. Tab switches tabs, the arrow
+  keys and Return pick an item.
+- **Laptop and Screen Sharing:** on a laptop's own screen, or in a Screen Sharing session, Dokko
+  can hide its dock (Settings > General > Laptop). Bring it in by pushing the pointer against
+  the screen edge, or with a hotkey; the overview hotkey works too. A herdr agents tile then shows
+  its status in the menu bar.
 - **Themes:** shape, color, gradient, glass blur, border, shadow, padding, icon shape, labels.
   You can also hide the background so only the icons remain.
 - **Screen edge:** bottom, left or right. A vertical dock has the same magnification, background
@@ -50,7 +64,7 @@ tokens are in the Keychain under "Dokko".
   from your wallpaper, and automatically following the wallpaper.
 - **Tiles (second dock):** small live tiles left and right of the dock, or at the screen edge:
   Home Assistant sensors, shell commands, JSON from a URL, VPN status, CPU/memory/battery/disk,
-  Claude Code usage, clock and weather. Any tile can be a button (open a folder, connect to a
+  Claude Code usage, herdr agents, clock and weather. Any tile can be a button (open a folder, connect to a
   server, open a URL, run a command, trigger a Home Assistant action) with an optional global
   hotkey. Icons can be SF Symbols or Material Design Icons (`mdi:name`).
 - **Quick input fields:** "Go to folder" and "Connect to server" tiles open a Spotlight-style
@@ -58,6 +72,8 @@ tokens are in the Keychain under "Dokko".
 - **Desktops (Spaces):** every desktop can have its own theme and hide apps (Settings > General,
   or right-click an app > "Hide on this desktop").
 - **Themes as files:** JSON in `~/.config/dokko/themes`, handy for your dotfiles.
+- **Tips:** the key help and explanations in settings and the overview can be switched off
+  (Settings > General > Show tips).
 - **Hooks:** scripts in `~/.config/dokko/hooks` run on every theme change, with the colors as
   environment variables.
 - **Home Assistant:** lights, switches and scenes as dock icons, and lights that follow the theme
@@ -92,6 +108,8 @@ Version numbers are compared per part as whole numbers, so `0.17` comes after `0
 
 All settings are mirrored to `~/.config/dokko/settings.json` (readable JSON), so you can back
 them up, keep them in a dotfiles repo or sync them between Macs (git, iCloud Drive, Syncthing).
+The folder can be changed in Settings > General > Settings file (Dokko copies your settings there
+and restarts).
 
 - Dokko rewrites the file after every change and reads it at launch: the file wins.
 - When another program changes the file while Dokko runs, Dokko asks whether to load it
