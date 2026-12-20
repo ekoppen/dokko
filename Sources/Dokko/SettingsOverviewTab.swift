@@ -167,16 +167,17 @@ extension SettingsView {
             if let safari = Bookmarks.safariFolders {
                 bookmarkMenu("Import from Safari", safari, into: t)
             } else {
-                Button("Import from Safari…") { Bookmarks.openFullDiskAccess() }
-                    .help("Safari's bookmarks need Full Disk Access for Dokko")
+                Button("Import from Safari…") { chooseSafariFile() }
+                    .help("Pick Safari's Bookmarks.plist: macOS then lets Dokko read just that file, no Full Disk Access needed")
             }
             Button("Bookmarks file…") { chooseBookmarksFile() }
                 .help("A bookmarks file exported from a browser, e.g. Safari: File > Export > Bookmarks")
             if !fileFolders.isEmpty { bookmarkMenu("From file", fileFolders, into: t) }
             Spacer()
         }
-        if Bookmarks.safariFolders == nil {
-            note("Safari: \(Bookmarks.safariError ?? "no access"). Turn on Dokko in System Settings > Privacy & Security > Full Disk Access, or export Safari's bookmarks (File > Export > Bookmarks) and use Bookmarks file….")
+        if Bookmarks.safariFolders == nil && fileFolders.isEmpty {
+            note("Safari: use Import from Safari… and pick Bookmarks.plist, or export Safari's bookmarks (File > Export > Bookmarks) and use Bookmarks file…."
+                 + (Bookmarks.safariError.map { " Last error: \($0)" } ?? ""))
         }
     }
 
@@ -185,6 +186,16 @@ extension SettingsView {
         p.allowedContentTypes = [.html]
         guard p.runModal() == .OK, let url = p.url, let text = try? String(contentsOf: url, encoding: .utf8) else { return }
         fileFolders = Bookmarks.html(text)
+    }
+
+    /// Safari's Bookmarks.plist, picked by the user: that choice gives Dokko access to just this file.
+    private func chooseSafariFile() {
+        let p = NSOpenPanel()
+        p.allowedContentTypes = [.propertyList]
+        p.directoryURL = Bookmarks.safariFile.deletingLastPathComponent()
+        p.message = "Choose Bookmarks.plist to import Safari's bookmarks"
+        guard p.runModal() == .OK, let url = p.url, let folders = Bookmarks.safari(url) else { return }
+        fileFolders = folders
     }
 
     /// A web page tab: for Home Assistant, pick a dashboard and show only that.

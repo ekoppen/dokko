@@ -121,10 +121,10 @@ enum Bookmarks {
     static let safariFile = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Safari/Bookmarks.plist")
 
-    /// nil: not readable (Dokko needs Full Disk Access for Safari's bookmarks).
-    static func safari() -> [Folder]? {
+    /// nil: not readable. Safari's own file needs Full Disk Access, unless the user picks it in an open panel.
+    static func safari(_ file: URL = safariFile) -> [Folder]? {
         let data: Data
-        do { data = try Data(contentsOf: safariFile) } catch {
+        do { data = try Data(contentsOf: file) } catch {
             let e = error as NSError
             let reason = (e.userInfo[NSUnderlyingErrorKey] as? NSError)?.localizedDescription ?? e.localizedDescription
             if safariError != reason { NSLog("Dokko: can't read Safari bookmarks: \(error)") }
@@ -187,10 +187,6 @@ enum Bookmarks {
         s.replacingOccurrences(of: "&amp;", with: "&").replacingOccurrences(of: "&lt;", with: "<")
             .replacingOccurrences(of: "&gt;", with: ">").replacingOccurrences(of: "&quot;", with: "\"")
             .replacingOccurrences(of: "&#39;", with: "'").trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    static func openFullDiskAccess() {
-        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
     }
 }
 

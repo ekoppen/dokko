@@ -29,6 +29,16 @@ final class WindowAvoider {
     static var isTrusted: Bool { AXIsProcessTrusted() }
 
     static func requestTrust() {
+        // Dokko is ad-hoc signed: after an update or macOS upgrade the old Accessibility entry no longer
+        // matches, the switch looks on but does nothing, and macOS won't prompt again while it exists.
+        // Remove that stale entry first so the prompt (and a fresh entry in the list) appears.
+        if !AXIsProcessTrusted(), let id = Bundle.main.bundleIdentifier {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+            p.arguments = ["reset", "Accessibility", id]
+            try? p.run()
+            p.waitUntilExit()
+        }
         let opts = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(opts)
     }
