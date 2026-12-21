@@ -52,6 +52,7 @@ extension SettingsView {
                 Divider()
                 Button("Clock") { addTile(.clock) }
                 Button("Weather") { addTile(.weather) }
+                Button("Spotify (now playing)") { addTile(.spotify) }
                 Divider()
                 Button("Downloads") { addTile(.downloads) }
                 Button("Trash") { addTile(.trash) }
@@ -335,6 +336,8 @@ extension SettingsView {
                 ForEach(TimeZone.knownTimeZoneIdentifiers, id: \.self) { Text($0).tag($0) }
             }
             note("For another time zone, the tile shows its title (for example the city) instead of the date.")
+        case .spotify:
+            note("Shows what Spotify is playing, with previous, play/pause and next. At width 1× only play/pause. A click on the tile brings Spotify forward. The first time, macOS asks whether Dokko may control Spotify; to change that later: System Settings > Privacy & Security > Automation.")
         case .weather:
             TextField("Place, e.g. London", text: t.place)
             note("Temperature and conditions via Open-Meteo. No account or key needed.")

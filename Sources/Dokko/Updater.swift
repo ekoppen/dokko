@@ -24,7 +24,8 @@ final class Updater: ObservableObject {
     }
     /// Also offer test versions (pre-releases), not only stable ones.
     @Published var beta: Bool {
-        didSet { UserDefaults.standard.set(beta, forKey: betaKey); availableVersion = nil; notes = nil }
+        didSet { UserDefaults.standard.set(beta, forKey: betaKey); availableVersion = nil; notes = nil
+                Task { await check() } }   // the other channel may have a newer version
     }
     /// What's new in the available version.
     @Published var notes: String?

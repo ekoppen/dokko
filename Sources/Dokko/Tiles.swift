@@ -6,7 +6,7 @@ import AppKit
 enum TileSide: String, Codable, CaseIterable { case left, right }
 
 enum TileKind: String, Codable, CaseIterable, Identifiable {
-    case ha, shell, http, vpn, system, claude, herdr, clock, weather, button, stack, group
+    case ha, shell, http, vpn, system, claude, herdr, clock, weather, spotify, button, stack, group
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -19,6 +19,7 @@ enum TileKind: String, Codable, CaseIterable, Identifiable {
         case .herdr: return "Herdr agents"
         case .clock: return "Clock"
         case .weather: return "Weather"
+        case .spotify: return "Spotify"
         case .button: return "Button"
         case .stack: return "Special folder"
         case .group: return "Group"
@@ -27,7 +28,7 @@ enum TileKind: String, Codable, CaseIterable, Identifiable {
     /// Sources with a unit and an adjustable ring.
     var hasNumericValue: Bool { self == .ha || self == .shell || self == .http }
     /// Sources where the user picks the display (value/ring/status).
-    var choosesDisplay: Bool { !(self == .clock || self == .weather || self == .button || self == .stack || self == .group) }
+    var choosesDisplay: Bool { !(self == .clock || self == .weather || self == .spotify || self == .button || self == .stack || self == .group) }
     /// Sources that are fetched periodically.
     var hasInterval: Bool { !(self == .clock || self == .button || self == .stack || self == .group) }
 }
@@ -111,7 +112,7 @@ struct TileConfig: Codable, Identifiable, Equatable {
     var inDock = true               // false: only in the overview's custom tabs
 
     /// Herdr tiles always respond to a click: they jump to the agent that needs you.
-    var clickable: Bool { action != .none || kind == .herdr || kind == .stack || kind == .group }
+    var clickable: Bool { action != .none || kind == .herdr || kind == .spotify || kind == .stack || kind == .group }
 
     enum CodingKeys: String, CodingKey {
         case id, title, kind, side, symbol, display, entity, command, url, jsonPath
@@ -159,7 +160,8 @@ struct TileValue: Equatable {
     var ok: Bool? = nil
     var symbol: String? = nil       // source may set the symbol (weather)
     var tint: RGBA? = nil           // source may set the accent color (herdr)
-    var output: String? = nil       // recent terminal output (herdr workspace on a wide tile)
+    var output: String? = nil       // recent terminal output (herdr workspace on a wide tile); Spotify: artist
+    var art: String? = nil          // Spotify: artwork URL
 
     static func number(_ v: Double, unit: String, lo: Double, hi: Double) -> TileValue {
         let s = v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v)
@@ -373,6 +375,10 @@ final class TileStore: ObservableObject {
         if t.kind == .group { TileGroupPopup.shared.toggle(t); return }
         if group(of: t) != nil { TileGroupPopup.shared.close() }
         if t.kind == .herdr && t.action == .none { Herdr.open(t); return }
+        if t.kind == .spotify && t.action == .none {
+            if TileData.shared.values[t.id]?.text == Spotify.noAccess { Spotify.openAutomationSettings() } else { Spotify.open() }
+            return
+        }
         if t.kind == .stack && t.action == .none { Stacks.click(t.stack); return }
         if t.action == .goTo || t.action == .connect { InputPopup.shared.show(t); return }
         var target = t.actionTarget.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -402,7 +408,7 @@ final class TileStore: ObservableObject {
 
     // Preset tiles
 
-    enum Preset { case group, printer, vpn, claude, herdr, downloads, trash, clipboard, cpu, battery, command, url, clock, weather, folder, server, goTo, connect }
+    enum Preset { case group, printer, vpn, claude, herdr, spotify, downloads, trash, clipboard, cpu, battery, command, url, clock, weather, folder, server, goTo, connect }
 
     func add(_ p: Preset) {
         var t = TileConfig()
@@ -421,6 +427,8 @@ final class TileStore: ObservableObject {
         case .herdr:
             t.title = "Agents"; t.kind = .herdr; t.symbol = "terminal.fill"; t.display = .ring; t.interval = 5
             t.command = "Terminal"
+        case .spotify:
+            t.title = "Spotify"; t.kind = .spotify; t.symbol = "music.note"; t.span = 2; t.interval = 5
         case .cpu:
             t.title = "CPU"; t.kind = .system; t.metric = .cpu; t.symbol = "cpu"; t.display = .ring; t.interval = 10
         case .battery:
@@ -485,6 +493,7 @@ enum TileProviders {
         case .claude: return claude(t)
         case .herdr: return Herdr.fetch(t)
         case .weather: return await weather(t)
+        case .spotify: return Spotify.fetch()
         case .clock, .button, .stack, .group: return nil
         }
     }
@@ -783,6 +792,8 @@ struct TileView: View {
         switch tile.kind {
         case .clock:
             ClockTileContent(tile: tile, size: size, fg: fg)
+        case .spotify:
+            SpotifyTileContent(tile: tile, value: v, size: size, fg: fg)
         case .button, .stack, .group:
             VStack(spacing: 3) {
                 TileGlyph(name: tile.symbol, size: size * 0.4, color: accent)

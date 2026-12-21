@@ -58,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
         if let p = ProcessInfo.processInfo.environment["DOKKO_SNAPSHOT"] { OverviewSettingsSnapshot.run(to: p); exit(0) }
-        if ProcessInfo.processInfo.environment["DOKKO_SELFTEST"] != nil { HerdrSelfTest.run(); StacksSelfTest.run(); TileGroupsSelfTest.run(); OverviewSelfTest.run(); DockOrderSelfTest.run(); BadgesSelfTest.run(); WidgetGridSelfTest.run(); WebTabSelfTest.run(); DockWatchdogSelfTest.run(); UpdaterSelfTest.run(); exit(0) }
+        if ProcessInfo.processInfo.environment["DOKKO_SELFTEST"] != nil { HerdrSelfTest.run(); StacksSelfTest.run(); TileGroupsSelfTest.run(); OverviewSelfTest.run(); DockOrderSelfTest.run(); BadgesSelfTest.run(); WidgetGridSelfTest.run(); WebTabSelfTest.run(); DockWatchdogSelfTest.run(); UpdaterSelfTest.run(); SpotifySelfTest.run(); exit(0) }
         #endif
         SystemDock.startWatchdog()   // before the Dock is hidden, so a crash never leaves it hidden
         ClipboardHistory.shared.sync()
