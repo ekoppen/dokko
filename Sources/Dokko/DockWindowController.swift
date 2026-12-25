@@ -305,7 +305,9 @@ final class DockWindowController {
         let t = store.theme
         for side in TileSide.allCases {
             let w = TileStore.shared.sideWidth(side, main: t, edge: true)
-            guard store.dockEnabled, !LaptopMode.shared.active, w > 0 else {
+            // Compact mode: they come and go with the dock (alpha in updateVisibility); without a way to
+            // bring the dock in, apply() keeps them out.
+            guard store.dockEnabled, w > 0 else {
                 edgePanels[side]?.orderOut(nil)
                 continue
             }
