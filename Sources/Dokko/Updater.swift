@@ -157,16 +157,26 @@ final class Updater: ObservableObject {
         #endif
     }
 
+    /// "0.64" is newer than "0.64-beta.3": the part after "-" marks a test version of that same release.
     static func isNewer(_ a: String, than b: String) -> Bool {
-        func parts(_ s: String) -> [Int] {
+        func parts(_ s: Substring) -> [Int] {
             s.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
         }
-        let x = parts(a), y = parts(b)
-        for i in 0..<max(x.count, y.count) {
-            let l = i < x.count ? x[i] : 0, r = i < y.count ? y[i] : 0
-            if l != r { return l > r }
+        func compare(_ x: [Int], _ y: [Int]) -> Bool? {
+            for i in 0..<max(x.count, y.count) {
+                let l = i < x.count ? x[i] : 0, r = i < y.count ? y[i] : 0
+                if l != r { return l > r }
+            }
+            return nil
         }
-        return false
+        let sa = a.split(separator: "-", maxSplits: 1), sb = b.split(separator: "-", maxSplits: 1)
+        guard let ca = sa.first, let cb = sb.first else { return false }
+        if let r = compare(parts(ca), parts(cb)) { return r }
+        switch (sa.count > 1, sb.count > 1) {
+        case (false, true): return true      // release after its test versions
+        case (true, true): return compare(parts(sa[1]), parts(sb[1])) ?? false
+        default: return false
+        }
     }
 
     // MARK: Installing
@@ -289,6 +299,12 @@ enum UpdaterSelfTest {
         assert(Updater.acceptable("0.61", offered: "0.61", current: "0.60"))
         assert(!Updater.acceptable("0.58", offered: "0.61", current: "0.60"))
         assert(!Updater.acceptable("0.60", offered: "0.60", current: "0.60"))
+        // Test versions: older than their release, newer than the one before, in order among themselves.
+        assert(Updater.isNewer("0.64", than: "0.64-beta.3") && !Updater.isNewer("0.64-beta.3", than: "0.64"))
+        assert(Updater.isNewer("0.64-beta.1", than: "0.63") && Updater.isNewer("0.64-beta.3", than: "0.64-beta.2"))
+        assert(Updater.isNewer("0.64.1", than: "0.64-beta.3") && Updater.isNewer("0.65", than: "0.64"))
+        assert(!Updater.isNewer("0.64", than: "0.64") && Updater.isNewer("0.17", than: "0.5"))
+        assert(Updater.acceptable("0.64", offered: "0.64", current: "0.64-beta.3"))
         assert(Updater.plainNotes("## What's new\n\n- Badges\n**Full Changelog**: x") == "What's new\n- Badges")
         print("updater selftest ok")
     }
