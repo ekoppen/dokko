@@ -263,7 +263,7 @@ final class TileStore: ObservableObject {
         var list: [(HotKey, () -> Void)] = enabled ? tiles.compactMap { t in
             guard let k = t.hotkey, t.clickable else { return nil }
             let id = t.id
-            return (k, { TileStore.shared.tiles.first { $0.id == id }.map(TileStore.shared.perform) })
+            return (k, { TileStore.shared.tiles.first { $0.id == id }.map { TileStore.shared.perform($0) } })
         } : []
         if LaptopMode.shared.overviewEnabled, let k = LaptopMode.shared.overviewHotKey { list.append((k, { Overview.shared.toggle() })) }
         if LaptopMode.shared.compactOnBuiltIn, let k = LaptopMode.shared.dockHotKey {
@@ -371,8 +371,9 @@ final class TileStore: ObservableObject {
 
     // Actions
 
-    func perform(_ t: TileConfig) {
-        if t.kind == .group { TileGroupPopup.shared.toggle(t); return }
+    /// from: the tile's frame on screen, when clicked in the dock (a group opens right above it).
+    func perform(_ t: TileConfig, from frame: NSRect? = nil) {
+        if t.kind == .group { TileGroupPopup.shared.toggle(t, from: frame); return }
         if group(of: t) != nil { TileGroupPopup.shared.close() }
         if t.kind == .herdr && t.action == .none { Herdr.open(t); return }
         if t.kind == .spotify && t.action == .none {
@@ -750,6 +751,7 @@ struct TileView: View {
     @ObservedObject var ha = HAStore.shared
     @ObservedObject var data = TileData.shared
     @State private var flash = false
+    @State private var frameInWindow: CGRect = .zero   // group tiles only: where to open the group
 
     var body: some View {
         let v = TileStore.shared.value(for: tile)
@@ -770,6 +772,15 @@ struct TileView: View {
         }
         .frame(width: width, height: size)
         .shadow(color: .black.opacity(0.25), radius: CGFloat(theme.iconShadow), y: CGFloat(theme.iconShadow) / 3)
+        .background {
+            if tile.kind == .group {
+                GeometryReader { g in
+                    Color.clear
+                        .onAppear { frameInWindow = g.frame(in: .global) }
+                        .onChange(of: g.frame(in: .global)) { f in frameInWindow = f }
+                }
+            }
+        }
         .scaleEffect(flash ? 0.9 : 1)
         .contentShape(Rectangle())
         .onTapGesture {
@@ -778,13 +789,24 @@ struct TileView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                 withAnimation(.easeOut(duration: 0.15)) { flash = false }
             }
-            TileStore.shared.perform(tile)
+            TileStore.shared.perform(tile, from: screenFrame())
         }
         .help(tile.clickable ? tile.title : "")
         .contextMenu {
             if tile.kind == .herdr { HerdrMenu(tile: tile) }
             if tile.kind == .stack { StackMenu(kind: tile.stack) }
         }
+    }
+
+    /// The tile's frame on screen: the window under the pointer is the one that was clicked.
+    private func screenFrame() -> NSRect? {
+        guard tile.kind == .group, frameInWindow != .zero else { return nil }
+        // ponytail: a vertical dock is a turned view, so its frame is in dock space; open at the mouse there
+        if !tile.edge && ThemeStore.shared.theme.edge.isVertical { return nil }
+        let n = NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0)
+        guard let w = NSApp.window(withWindowNumber: n) else { return nil }
+        let f = frameInWindow
+        return NSRect(x: w.frame.minX + f.minX, y: w.frame.maxY - f.maxY, width: f.width, height: f.height)
     }
 
     @ViewBuilder

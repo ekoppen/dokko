@@ -72,7 +72,9 @@ struct BadgeOverlay: View {
 
     var body: some View {
         if show, let label = badges.label(for: item) {
-            let h = max(16, size * 0.32)
+            // Laid out at one fixed size and scaled as a whole: with magnification the size changes on every
+            // pointer move, and a new font size each frame made the number shift inside the badge.
+            let h: CGFloat = 20
             Text(label)
                 .font(.system(size: h * 0.62, weight: .bold))
                 .foregroundColor(.white)
@@ -84,6 +86,7 @@ struct BadgeOverlay: View {
                 .overlay(Capsule().stroke(Color.white.opacity(0.8), lineWidth: 1))
                 .shadow(color: .black.opacity(0.3), radius: 1, y: 1)
                 .offset(x: h * 0.3, y: -h * 0.3)
+                .scaleEffect(max(16, size * 0.32) / h, anchor: .topTrailing)
                 .allowsHitTesting(false)
         }
     }

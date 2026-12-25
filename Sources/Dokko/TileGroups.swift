@@ -12,7 +12,7 @@ final class TileGroupPopup {
     private var monitors: [Any] = []
     private var lastClosed: (id: UUID, at: Date)?
 
-    func toggle(_ group: TileConfig) {
+    func toggle(_ group: TileConfig, from tile: NSRect? = nil) {
         if groupID == group.id, panel != nil { close(); return }
         // The click outside that closed this group must not reopen it right away.
         if let last = lastClosed, last.id == group.id, Date().timeIntervalSince(last.at) < 0.4 { return }
@@ -39,12 +39,24 @@ final class TileGroupPopup {
         p.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
         p.contentView = NSHostingView(rootView: view)
 
-        // ponytail: anchored at the mouse (tiles only sit along the bottom); a tile frame would be exact
-        let m = NSEvent.mouseLocation
-        var o = NSPoint(x: m.x - w / 2, y: m.y + size * 0.6 + 8)
-        if let s = NSScreen.screens.first?.visibleFrame {
-            o.x = min(max(o.x, s.minX + 8), s.maxX - w - 8)
-            o.y = min(o.y, s.maxY - h - 8)
+        var o: NSPoint
+        if let tile {
+            // Right above the group tile, its tiles in line with it: from the left edge of a left-side
+            // tile, from the right edge of a right-side one. Only the padding may go past the screen edge,
+            // so tiles at the screen edge stay in line.
+            o = NSPoint(x: group.side == .left ? tile.minX - Self.pad : tile.maxX + Self.pad - w, y: tile.maxY + 8)
+            if let s = NSScreen.screens.first?.frame {
+                o.x = min(max(o.x, s.minX - Self.pad), s.maxX - w + Self.pad)
+                o.y = min(o.y, s.maxY - h - 8)
+            }
+        } else {
+            // From a hotkey: at the mouse.
+            let m = NSEvent.mouseLocation
+            o = NSPoint(x: m.x - w / 2, y: m.y + size * 0.6 + 8)
+            if let s = NSScreen.screens.first?.visibleFrame {
+                o.x = min(max(o.x, s.minX + 8), s.maxX - w - 8)
+                o.y = min(o.y, s.maxY - h - 8)
+            }
         }
         p.setFrameOrigin(o)
         p.orderFrontRegardless()
